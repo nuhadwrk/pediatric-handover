@@ -10,31 +10,33 @@
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#2a9d8f">
+  
+  <!-- Warm up connections to Firebase API endpoints for fast database queries -->
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
 
   <!-- Firebase - Required immediately for app to function -->
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js"></script>
-
-  <!-- FileSaver - Small utility, keep loaded -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/1.3.8/FileSaver.min.js"></script>
 
   <!-- LAZY LOADED LIBRARIES - Loaded on-demand to improve initial load time:
        - Chart.js: Loaded when opening Labs tab
        - PDF-lib: Loaded when printing
        - docxtemplater/PizZip: Loaded when opening Discharge Center
        - browser-image-compression: Loaded when uploading images
+       - firebase-storage-compat.js: Loaded when uploading/deleting images
+       - FileSaver.min.js: Loaded when downloading discharge documents
   -->
 
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
     :root {
       --bg: #f4f7fb; --primary: #0066cc; --primary-dark: #004a99; --accent: #2a9d8f; --text: #1d3557;
       --text-accent: #0066cc;
       --text-secondary: #666666;
       --card-bg: #ffffff; --shadow: 0 3.8px 11.4px rgba(0,0,0,0.08); --border: #aaa;
       --editable-border: #ccc; --editable-focus: #888;
-      --PW: #d1e7ff; --GW: #fde2e4; --SW: #e2f0cb; --PVT: #fff3cd; --ICU: #d4edda; --NICU: #f8d7da; --ER: #f5f5f5; --Discharge: #e2e3e5;
+      --PW: #d1e7ff; --GW: #fde2e4; --MW: #d6f2ff; --SW: #e2f0cb; --PVT: #fff3cd; --ICU: #d4edda; --NICU: #f8d7da; --ER: #f5f5f5; --Discharge: #e2e3e5;
       --new-btn: #f6a623; --discharge-btn: #28a745;
       --panel-width: 437px; --panel-height: 342px;
       /* Newborn Detail Box Variables */
@@ -53,7 +55,7 @@
       --text-secondary: #a0aec0;
       --card-bg: #2d3748; --shadow: 0 3.8px 11.4px rgba(0,0,0,0.3); --border: #4a5568;
       --editable-border: #718096; --editable-focus: #75a4d0;
-      --PW: #2c5282; --GW: #9b2c2c; --SW: #5a7f3f; --PVT: #b7791f; --ICU: #276749; --NICU: #9b2c2c; --ER: #4a5568; --Discharge: #3f3f46;
+      --PW: #2c5282; --GW: #9b2c2c; --MW: #2a5f8f; --SW: #5a7f3f; --PVT: #b7791f; --ICU: #276749; --NICU: #9b2c2c; --ER: #4a5568; --Discharge: #3f3f46;
       --new-btn: #f6a623; --discharge-btn: #28a745;
       /* Newborn Detail Box Variables */
       --box-gray-bg: #2d3748; --box-gray-border: #4a5568; --box-gray-text: #e2e8f0;
@@ -71,7 +73,7 @@
       --text-secondary: #888888;
       --card-bg: #121212; --shadow: 0 4px 12px rgba(0,0,0,0.4); --border: #262626;
       --editable-border: #3a3a3a; --editable-focus: #5e85aa;
-      --PW: #162a45; --GW: #4a1212; --SW: #22381b; --PVT: #4a3412; --ICU: #123022; --NICU: #4a1212; --ER: #262626; --Discharge: #1e1e1e;
+      --PW: #162a45; --GW: #4a1212; --MW: #112d4a; --SW: #22381b; --PVT: #4a3412; --ICU: #123022; --NICU: #4a1212; --ER: #262626; --Discharge: #1e1e1e;
       --new-btn: #f59e0b; --discharge-btn: #10b981;
       /* Newborn Detail Box Variables */
       --box-gray-bg: #121212; --box-gray-border: #262626; --box-gray-text: #b8c2cc;
@@ -83,7 +85,7 @@
       /* Card Label Color */
       --card-label-color: var(--text-accent);
     }
-    * { box-sizing: border-box; font-family: 'Inter', sans-serif; }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
     body { margin: 0; padding: 22.8px; background: var(--bg); color: var(--text); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     @media (min-width: 769px) and (hover: hover) and (pointer: fine) {
         body:not(.is-mobile) {
@@ -100,7 +102,6 @@
         height: 42px; box-sizing: border-box; vertical-align: middle;
     }
     .top-buttons button:hover, .dropdown:hover .dropdown-btn { transform: translateY(-1.9px); }
-    .add { background: var(--primary); color: #fff; }
     .btn-green { background: #28a745; color: #fff; }
     .btn-teal { background: #17a2b8; color: #fff; }
     .btn-teal:hover { background: #138496; }
@@ -124,32 +125,20 @@
     #handoverHeader input { width: 57px; padding: 3.8px; border: 0.95px solid var(--border); border-radius: 3.8px; text-align: center; background: var(--card-bg); color: var(--text); font-size: 14.3px; }
     #notesText { width: 100%; min-height: 171px; padding: 9.5px; border-radius: 7.6px; border: 0.95px solid var(--border); background: var(--bg); color: var(--text); resize: vertical; font-size: 14.3px; }
     
-    .form-section { display: none; background: var(--card-bg); padding: 22.8px; border-radius: 11.4px; max-width: 494px; margin: 0 auto 30.4px; box-shadow: var(--shadow); }
-    .form-section input, .form-section select, .form-section textarea { width: 100%; margin: 5.7px 0 11.4px; padding: 9.5px; border: none; border-radius: 7.6px; font-size: 14.3px; background: var(--bg); color: var(--text); }
-    .form-section textarea { min-height: 95px; resize: vertical; }
-    .form-section button { width: 100%; padding: 11.4px; background: var(--primary); color: #fff; border: none; border-radius: 7.6px; font-weight: 600; font-size: 14.3px; }
-    
-    #form-age-toggle { display: block !important; margin-bottom: 10px; }
     .age-toggle { background: var(--card-bg); padding: 7.6px; border-radius: 3.8px; margin-top: 3.8px; border: 0.95px solid var(--border); display: none; text-align: left; font-size: 15px; }
     .age-toggle label { font-size: 12.4px; margin: 0 7.6px 0 0; gap: 3.8px; display: inline-flex; align-items: center; }
     .age-toggle input[type="radio"] { width: auto; margin: 0 4px 0 0; }
     .auto-age-inputs { display: flex; gap: 7.6px; margin-top: 3.8px; }
     .auto-age-inputs input { padding: 5.7px; border: 0.95px solid var(--editable-border); border-radius: 3.8px; background: var(--bg); color: var(--text); width: 100%; font-size: 14.3px; margin: 0; }
-    .new-checkbox { margin-top: 7.6px; text-align: left; }
-    .new-checkbox label { display: inline-flex; align-items: center; font-size: 15px; }
-    .new-checkbox input { width: auto; margin-right: 5px; }
+    .ward-header { text-align: center; font-size: 19px; font-weight: 600; margin: 30.4px 0 7.6px; padding: 7.6px; border-radius: 7.6px; color: var(--ward-text); text-shadow: var(--ward-shadow); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .ward-header::before { content: '►'; margin-right: 7.6px; font-size: 15.2px; }
+    .ward-header.expanded::before { content: '▼'; }
     
-    .ward-header { text-align: center; font-size: 19px; font-weight: 600; margin: 30.4px 0 7.6px; padding: 7.6px; border-radius: 7.6px; color: var(--ward-text); text-shadow: var(--ward-shadow); }
-    .ward-header.discharge-header { cursor: pointer; display: flex; align-items: center; justify-content: center; }
-    .ward-header.discharge-header::before { content: '►'; margin-right: 7.6px; font-size: 15.2px; }
-    .ward-header.discharge-header.expanded::before { content: '▼'; }
-    
-    .card-grid { display: flex; flex-wrap: wrap; gap: 15.2px; justify-content: flex-start; }
-    #ward-Discharge.card-grid { display: none; }
-    #ward-Discharge.card-grid.expanded { display: flex; }
+    .card-grid { display: none; flex-wrap: wrap; gap: 15.2px; justify-content: flex-start; }
+    .card-grid.expanded { display: flex; }
     
     /* WIDTH RESTORED FOR 3-COLUMN LAYOUT */
-    .patient-card { background: var(--card-bg); padding: 17.1px; border-radius: 11.4px; box-shadow: var(--shadow); position: relative; transition: transform 0.18s; padding-top: 50px; font-size: 15px; width: 285px; }
+    .patient-card { background: var(--card-bg); padding: 17.1px; border-radius: 11.4px; box-shadow: var(--shadow); position: relative; transition: transform 0.18s; padding-top: 50px; font-size: 15px; width: 294px; }
     .patient-card:hover { transform: scale(1.015); }
     .patient-card p { margin: 3.8px 0; font-size: 15px; }
     .patient-card p strong { font-weight: 700; font-size: 15px; color: var(--card-label-color); }
@@ -167,6 +156,7 @@
         font-weight: 700;
         font-size: 15px;
         flex-shrink: 0;
+        width: 48px;
         margin-right: 6px;
     }
     .patient-card .card-field .editable {
@@ -182,17 +172,31 @@
     .patient-card .card-field.block-field strong {
         margin-bottom: 4px;
         margin-right: 0;
+        width: auto;
     }
     .patient-card .card-field.block-field .editable {
         display: block;
         width: 100%;
     }
+    .age-label-clickable { cursor: pointer; transition: color 0.2s; }
+    .age-label-clickable:hover { color: var(--text-accent); }
 
     
     .card-ctrl { position: absolute; top: 10px; height: 26px; border-radius: 3.8px; display: flex; align-items: center; justify-content: center; font-size: 12.4px; z-index: 10; font-weight: 600; }
-    .delete-btn { right: 9.5px; border: none; cursor: pointer; opacity: 0.7; background: #e63946; color: #fff; padding: 0 8px; min-width: 26px; }
-    .new-badge { right: 42px; background: var(--new-btn); color: #fff; padding: 0 8px; display: none; opacity: 0.7; }
-    .new-badge.new-active { display: flex; }
+    .card-menu-btn { right: 9.5px; border: none; cursor: pointer; opacity: 0.72; background: #e63946; color: #fff; padding: 0; width: 28px; flex-direction: column; gap: 2px; }
+    .card-menu-btn:hover { opacity: 1; }
+    .card-menu-btn span { display: block; width: 3px; height: 3px; border-radius: 50%; background: currentColor; }
+    .card-action-menu { position: absolute; top: 40px; right: 9.5px; width: 82px; box-sizing: border-box; background: var(--card-bg); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); z-index: 40; padding: 4px; display: none; }
+    .card-action-menu.show { display: block; }
+    .card-action-menu button { width: 100%; border: none; background: transparent; color: var(--text); padding: 7px 7px; border-radius: 4px; text-align: center; cursor: pointer; font-size: 13px; font-weight: 600; }
+    .card-action-menu button:hover { background: var(--bg); }
+    .card-action-menu .danger { color: #e63946; border-top: 1px solid var(--border); margin-top: 4px; }
+    .card-action-menu .danger:hover { background: rgba(230, 57, 70, 0.1); }
+    .new-badge { right: 42px; background: var(--new-btn); color: #fff; padding: 0 8px; display: flex; opacity: 0; cursor: pointer; transition: opacity 0.2s, transform 0.2s; }
+    .new-badge:hover { opacity: 0.45; transform: translateY(-1px); }
+    .new-badge.new-active { opacity: 0.85; }
+    .new-badge.new-active:hover { opacity: 1; }
+    .new-badge.readonly { cursor: default; pointer-events: none; }
     .discharge-badge { left: 45px; background: var(--discharge-btn); color: #fff; padding: 0 8px; display: none; opacity: 0.9; }
     .discharge-badge.discharge-active { display: flex !important; }
     .expand-btn { left: 9.5px; background: var(--accent); color: #fff; border: none; width: 28px; cursor: pointer; font-size: 16px; opacity: 0.5; transition: opacity 0.2s; }
@@ -200,6 +204,7 @@
     
     .editable { border: none; background: transparent; border-bottom: 0.95px dashed var(--editable-border); padding: 0 3.8px; min-width: 19px; white-space: pre-wrap; font-size: 15px; display: inline; }
     .editable:focus { outline: none; border-bottom: 0.95px solid var(--editable-focus); }
+    .hopi-body { white-space: pre-wrap; display: block; }
     
     .patient-card p .editable[id^="new-plan-"] {
         display: block; 
@@ -226,11 +231,20 @@
     .log-btn { padding: 5.7px 11.4px; border: none; border-radius: 3.8px; cursor: pointer; color: #fff; margin: 7.6px 0; font-size: 15px; transition: background-color 0.2s; }
     .log-btn:disabled { cursor: not-allowed; background: #6c757d !important; color: #eee; opacity: 0.6; }
     .log-btn:not(:disabled) { background: #28a745; }
+    .plan-action-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 7.6px 0; }
+    .plan-action-row .log-btn { margin: 0; }
+    .plan-icon-actions { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; }
+    .plan-icon-btn { width: 28px; height: 28px; border: 1px solid var(--border); border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; background: var(--bg); color: var(--text-secondary); font-size: 15px; font-weight: 700; line-height: 1; opacity: 0.78; transition: opacity 0.2s, background 0.2s; }
+    .plan-icon-btn:hover { opacity: 1; background: var(--card-bg); }
     
+    .current-plan-box { border: 1px solid var(--border); border-radius: 7px; padding: 3px 9px 8px; margin: 7px -9px 8px; background: transparent; }
+    [data-theme="light"] .current-plan-box { border-color: rgba(170, 170, 170, 0.42); }
+    .current-plan-box p { margin: 4px 0; }
+    .current-plan-box .current-plan-label { margin-top: 0; }
     .current-plan-label { font-weight: 600; margin-top: 7.6px; display: block; font-size: 15px; }
 
     /* HISTORY LIST STYLES */
-    .patient-card .history-list { margin: 5px 0; padding: 0 0 0 4px; list-style: none; }
+    .patient-card .history-list { margin: 5px 0; padding: 0; list-style: none; }
     
     .patient-card .history-item { 
         padding-left: 12px; margin-bottom: 8px; border-left: 2px solid var(--border); 
@@ -243,7 +257,7 @@
     .patient-card .history-date { font-size: 11px; font-weight: 700; color: var(--text-accent); }
     .patient-card .history-text { font-size: 15px; line-height: 1.4; white-space: pre-wrap; }
     
-    .recent-logs-container { margin: 8px 0; max-height: 275px; overflow-y: auto; padding-left: 4px; transition: opacity 0.2s; }
+    .recent-logs-container { margin: 8px 0; max-height: 275px; overflow-y: auto; padding-left: 0; transition: opacity 0.2s; }
     
     /* SCROLLBAR HIDING */
     .recent-logs-container::-webkit-scrollbar, .hopi-content::-webkit-scrollbar { width: 6px; background: transparent; }
@@ -298,7 +312,7 @@
     .lab-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
     .lab-table th, .lab-table td { border: 1px solid var(--border); padding: 8px; text-align: center; min-width: 80px; }
     .lab-table th { background: var(--bg); font-weight: 600; }
-    .lab-table input { width: 100%; border: none; background: transparent; text-align: center; color: var(--text); font-family: 'Inter', sans-serif; }
+    .lab-table input { width: 100%; border: none; background: transparent; text-align: center; color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
     .chart-container { height: 300px; margin-top: 20px; border: 1px solid var(--border); padding: 10px; border-radius: 8px; }
     .img-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 15px; margin-top: 15px; }
     .img-card { position: relative; border-radius: 8px; overflow: hidden; aspect-ratio: 1; border: 1px solid var(--border); background: #000; }
@@ -426,6 +440,199 @@
     /* Mobile: Stack everything vertically */
     @media (max-width: 768px) {
        .nb-two-column { grid-template-columns: 1fr !important; } 
+    }
+
+    /* LOGIN & AUTH STYLES */
+    #login-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.85);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        z-index: 10000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #f8fafc;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    .login-card {
+        background: #1e293b;
+        border: 1px solid #334155;
+        border-radius: 16px;
+        padding: 35px 30px;
+        width: 100%;
+        max-width: 400px;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        animation: loginFadeIn 0.5s ease-out;
+    }
+    @keyframes loginFadeIn {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .login-title {
+        font-size: 24px;
+        font-weight: 700;
+        text-align: center;
+        margin: 0;
+        color: #f1f5f9;
+        letter-spacing: -0.5px;
+    }
+    .login-subtitle {
+        font-size: 13px;
+        color: #94a3b8;
+        text-align: center;
+        margin-top: -10px;
+        margin-bottom: 5px;
+    }
+    .login-group {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+    .login-group label {
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        color: #94a3b8;
+        letter-spacing: 0.5px;
+    }
+    .login-input {
+        background: #0f172a;
+        border: 1px solid #334155;
+        border-radius: 8px;
+        padding: 12px 14px;
+        color: #f8fafc;
+        font-size: 15px;
+        outline: none;
+        transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .login-input:focus {
+        border-color: #3b82f6;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+    }
+    .login-btn {
+        background: #3b82f6;
+        color: white;
+        border: none;
+        border-radius: 8px;
+        padding: 14px;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.2s, transform 0.1s;
+        margin-top: 10px;
+        outline: none;
+    }
+    .login-btn:hover {
+        background: #2563eb;
+    }
+    .login-btn:active {
+        transform: scale(0.98);
+    }
+    .login-error {
+        color: #ef4444;
+        font-size: 13px;
+        text-align: center;
+        background: rgba(239, 68, 68, 0.1);
+        padding: 8px;
+        border-radius: 6px;
+        border: 1px solid rgba(239, 68, 68, 0.2);
+        display: none;
+    }
+    
+    /* User profile dropdown styles */
+    .user-profile-menu {
+        position: relative;
+        display: inline-block;
+        margin-left: 10px;
+    }
+    .profile-trigger {
+        background: #6b7280;
+        border: none;
+        color: #ffffff;
+        padding: 8px 14px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 13px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        box-shadow: none;
+        transition: transform 0.15s, background 0.2s, box-shadow 0.2s;
+    }
+    .profile-trigger:hover {
+        background: #5b6470;
+        box-shadow: none;
+    }
+    .profile-trigger:active {
+        transform: scale(0.96);
+    }
+    .profile-icon-outline {
+        width: 18px;
+        height: 20px;
+        display: inline-block;
+        flex: 0 0 auto;
+        background: currentColor;
+        -webkit-mask: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADgAAABACAYAAABP97SyAAAGwElEQVR42tWbS2wVZRTHfzO3DSBWqAXk0aAYEBMjJsrDYBRZGVcufASkGheACQuNuBQJKKhsTEjcQsAF8bHBBHVhQmgNBEWCAZqIUZNiEQQiAiK2vTPjYs4JJydz23t7Z25vv2TSdh7nnP93znde39eA/EYIBEAkf88AngSeABYBnUCbPLsO9AMngR7gEHBRnpWABIhpolEyvy8FdgHnRdBqrvPyzbIKNMd0tMjPe4B9TvAIGAIGK1xD8o79Zp/QagqQKsAq4LIxrSG5ylVor2zej+XeZWC14RHkYVqj0VwEbAY+Am4TYQO5SrIurwM/yjo7CBwFfgFuAncAk+Q9HRFwO/CsgD0kvOKxMMttIoTOvtXYYeAVYPYwdGbLO4edRtUKEuBdx7NhZrleBBh04M4BL7pvVKMtcmWZ3WrxrBbkoPy9vlFrUk1pETBgBFFwPcAcA6plhPXj35kjNBJHewB40MlQGMAQOGKEUC94EJhYhznpNxOFlnphnbwjhn+h6+4FBy4GfgXaczAj/Xaq0IwdyOeLXI86ez8Y01GAK3JkrDRWOIAxcEzMOSzKsSx1sS4BPitgVpXW585LJ8CSIhyOMtxuPKdqb5nxknlOaAA8arSoHnV7EWaqJtFjACZAr0my8x5qir2OZ08t3jSsklEMTAYWuGc98qyI+FQS2j3u/gKRJa5mYqsFqOVPh3t2qgGJxWn3d4fIQl4AdbQBrY6w1nBJgQD/dDxbTV1JngDDDK1GBQJLHI9gNHLXAvCmyegTE5Ap0MlYHsozBv7NE6ASvgRcc/cWFATOgrzP8bwq9WJVS6NagAFwBTjrni0vsH+igX25u39WZAnyAmgbQd8bookE+bnye57pUyg07zbZk/I8Jj9Lea5BZXDABOBIMv91BQJcKzwik1AcKMJz6zqbLAVtbBLgK8CsHJNgBTJLaFte/SJDIY5Nc7/NJgHWMma/eSeocyKVz37XlEqAt4ssl7SZ1A5cELOxtdoWwzwcpeZU8K2u5oyEZ7uRo9B+zJoK/ZgtTuNBjVpDaNgSSZPsNY3qyyiDvS7LL5v6sDNDMyV3eU13yreWltLe28hGsNZ+EzLKJxXsIrBJQshIYy7wlnyTBa5beI2qARzU4eliYArwhbQXyqbE0Zn+B/iWtO/5k8lApgMLgceAx0kbvZhwEImGu4FnJHsJG938DU0XbI9p3A45z1fNlfXNHtOlCxmjYRm/DPzuOtRZGy1ZGzK2I95P2u1mrMH51gLANPGCfRU0FWXsJunVJ99OcwGfZtwjbCPdPNklFfm1DEDX5Nlu4DnSjZjc9waDgrTpC+GZ4ljsDu8lCd5ZfZikWQFmmW1UpebjIlofQYPWZ1YiHrtaMqHAtkDeYJJR9GtK5tvctBkUbIodwF3AneJEJsj9AXEyf0kGc7ko0w2oL10rm3uTgYclO1kM3E+6g9s+Aq2/gT+AM1KtHwaOAzcytssTaEweahk/JeGgb5hMJXKHDcrDxMNE+i67gadNL7buAwm1xLmpwOuknW0rmJY3A3LZDCZ279mMxr4fO5qngTecJZSKquZbgNectqygteSfw+WlWWdozsqkttZS1QdVPk9Ij2R9CDwi98rG61lmZVlPJ2X2f5OAflW0hDibKZIA3As8ADwkPdBWR8vzOA68KZVGUE+IsXFrqzGdIdeqSETwr4FXpQwK6mjyrge+Av5ziXtkLCQG3qknIbd75QfcurFmcxF4XzxmFg17bCR0l3/ux0LgPdLNF5+sqwxfmtZ+qVbNzQZOuN6LzuBNYIeYmG9NhHVoMMxoZcwEPhCeWWdoTpjDRmG14GZwa2fVn2LqlvVCnV20WrpskJ7N6a5wGqrX7BmGI8W4iaTnySw4NYkdhkBLg+o123ULRZuJCT0K8ijpubeKsVKJfOzMUsGtM0xKY9Q90Mld60CO2H3TG10V1txL3NpdHcsqOzBhpKtC/7TLg9SZmS5FaORc8kYDrlmGyrLRha5IMEy3GlekOzP2HD5tQnAe5CcZexg7vRY7JXuPTFC9IOVOoQfgcliTHRIrrew3XHedTRna29Dog6h15MgbMrS4yb50yjmVPnPUOGhigJocTDIFgDqdkzoBi00oUIDbxoH2hjterSFkcQisNK2+ktnQDBpRQZPPeZrAbJiWzB7HypBbxxP1xXNS5jTdf58w/GmM0yK7VcySEJjvaqozUqqE40iDocj8s8MyP8w4YHeuWTY9RlG79vuuXkjaTo9dT2W8jkGHpS0k/a+UUDKDULLy8Tq+c1hOAMwDvpHMZWeB9V0jzLRFMFwQTPP+ByYryo008ebhAAAAAElFTkSuQmCC") center / contain no-repeat;
+        mask: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADgAAABACAYAAABP97SyAAAGwElEQVR42tWbS2wVZRTHfzO3DSBWqAXk0aAYEBMjJsrDYBRZGVcufASkGheACQuNuBQJKKhsTEjcQsAF8bHBBHVhQmgNBEWCAZqIUZNiEQQiAiK2vTPjYs4JJydz23t7Z25vv2TSdh7nnP93znde39eA/EYIBEAkf88AngSeABYBnUCbPLsO9AMngR7gEHBRnpWABIhpolEyvy8FdgHnRdBqrvPyzbIKNMd0tMjPe4B9TvAIGAIGK1xD8o79Zp/QagqQKsAq4LIxrSG5ylVor2zej+XeZWC14RHkYVqj0VwEbAY+Am4TYQO5SrIurwM/yjo7CBwFfgFuAncAk+Q9HRFwO/CsgD0kvOKxMMttIoTOvtXYYeAVYPYwdGbLO4edRtUKEuBdx7NhZrleBBh04M4BL7pvVKMtcmWZ3WrxrBbkoPy9vlFrUk1pETBgBFFwPcAcA6plhPXj35kjNBJHewB40MlQGMAQOGKEUC94EJhYhznpNxOFlnphnbwjhn+h6+4FBy4GfgXaczAj/Xaq0IwdyOeLXI86ez8Y01GAK3JkrDRWOIAxcEzMOSzKsSx1sS4BPitgVpXW585LJ8CSIhyOMtxuPKdqb5nxknlOaAA8arSoHnV7EWaqJtFjACZAr0my8x5qir2OZ08t3jSsklEMTAYWuGc98qyI+FQS2j3u/gKRJa5mYqsFqOVPh3t2qgGJxWn3d4fIQl4AdbQBrY6w1nBJgQD/dDxbTV1JngDDDK1GBQJLHI9gNHLXAvCmyegTE5Ap0MlYHsozBv7NE6ASvgRcc/cWFATOgrzP8bwq9WJVS6NagAFwBTjrni0vsH+igX25u39WZAnyAmgbQd8bookE+bnye57pUyg07zbZk/I8Jj9Lea5BZXDABOBIMv91BQJcKzwik1AcKMJz6zqbLAVtbBLgK8CsHJNgBTJLaFte/SJDIY5Nc7/NJgHWMma/eSeocyKVz37XlEqAt4ssl7SZ1A5cELOxtdoWwzwcpeZU8K2u5oyEZ7uRo9B+zJoK/ZgtTuNBjVpDaNgSSZPsNY3qyyiDvS7LL5v6sDNDMyV3eU13yreWltLe28hGsNZ+EzLKJxXsIrBJQshIYy7wlnyTBa5beI2qARzU4eliYArwhbQXyqbE0Zn+B/iWtO/5k8lApgMLgceAx0kbvZhwEImGu4FnJHsJG938DU0XbI9p3A45z1fNlfXNHtOlCxmjYRm/DPzuOtRZGy1ZGzK2I95P2u1mrMH51gLANPGCfRU0FWXsJunVJ99OcwGfZtwjbCPdPNklFfm1DEDX5Nlu4DnSjZjc9waDgrTpC+GZ4ljsDu8lCd5ZfZikWQFmmW1UpebjIlofQYPWZ1YiHrtaMqHAtkDeYJJR9GtK5tvctBkUbIodwF3AneJEJsj9AXEyf0kGc7ko0w2oL10rm3uTgYclO1kM3E+6g9s+Aq2/gT+AM1KtHwaOAzcytssTaEweahk/JeGgb5hMJXKHDcrDxMNE+i67gadNL7buAwm1xLmpwOuknW0rmJY3A3LZDCZ279mMxr4fO5qngTecJZSKquZbgNectqygteSfw+WlWWdozsqkttZS1QdVPk9Ij2R9CDwi98rG61lmZVlPJ2X2f5OAflW0hDibKZIA3As8ADwkPdBWR8vzOA68KZVGUE+IsXFrqzGdIdeqSETwr4FXpQwK6mjyrge+Av5ziXtkLCQG3qknIbd75QfcurFmcxF4XzxmFg17bCR0l3/ux0LgPdLNF5+sqwxfmtZ+qVbNzQZOuN6LzuBNYIeYmG9NhHVoMMxoZcwEPhCeWWdoTpjDRmG14GZwa2fVn2LqlvVCnV20WrpskJ7N6a5wGqrX7BmGI8W4iaTnySw4NYkdhkBLg+o123ULRZuJCT0K8ijpubeKsVKJfOzMUsGtM0xKY9Q90Mld60CO2H3TG10V1txL3NpdHcsqOzBhpKtC/7TLg9SZmS5FaORc8kYDrlmGyrLRha5IMEy3GlekOzP2HD5tQnAe5CcZexg7vRY7JXuPTFC9IOVOoQfgcliTHRIrrew3XHedTRna29Dog6h15MgbMrS4yb50yjmVPnPUOGhigJocTDIFgDqdkzoBi00oUIDbxoH2hjterSFkcQisNK2+ktnQDBpRQZPPeZrAbJiWzB7HypBbxxP1xXNS5jTdf58w/GmM0yK7VcySEJjvaqozUqqE40iDocj8s8MyP8w4YHeuWTY9RlG79vuuXkjaTo9dT2W8jkGHpS0k/a+UUDKDULLy8Tq+c1hOAMwDvpHMZWeB9V0jzLRFMFwQTPP+ByYryo008ebhAAAAAElFTkSuQmCC") center / contain no-repeat;
+    }
+    .profile-icon-svg {
+        width: 17px;
+        height: 17px;
+        flex: 0 0 auto;
+        display: inline-block;
+        fill: currentColor;
+    }
+    .profile-dropdown {
+        position: absolute;
+        right: 0;
+        top: calc(100% + 8px);
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15), 0 10px 10px -5px rgba(0, 0, 0, 0.1);
+        width: 200px;
+        z-index: 9999;
+        display: none;
+        flex-direction: column;
+        overflow: hidden;
+        animation: profileFade 0.2s ease-out;
+    }
+    @keyframes profileFade {
+        from { opacity: 0; transform: translateY(-8px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .profile-dropdown.show {
+        display: flex;
+    }
+    .profile-dropdown-item {
+        padding: 12px 16px;
+        font-size: 13.5px;
+        color: var(--text);
+        cursor: pointer;
+        text-align: left;
+        transition: background 0.2s, color 0.2s;
+        background: none;
+        border: none;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .profile-dropdown-item:hover {
+        background: var(--box-gray-bg);
+    }
+    .profile-dropdown-item.logout {
+        border-top: 1px solid var(--border);
+        color: #ef4444;
+    }
+    .profile-dropdown-item.logout:hover {
+        background: rgba(239, 68, 68, 0.1);
     }
 
     /* DISCHARGE CENTER STYLES */
@@ -616,7 +823,8 @@
   <script>
     // Load theme immediately to prevent flashing
     (function() {
-      const savedTheme = localStorage.getItem('theme');
+      const currentUsername = localStorage.getItem('currentUsername');
+      const savedTheme = currentUsername ? localStorage.getItem('theme_' + currentUsername.toLowerCase()) : localStorage.getItem('theme');
       if (savedTheme) {
         document.documentElement.setAttribute('data-theme', savedTheme);
       }
@@ -670,15 +878,151 @@
       if (window.imageCompression) return;
       await loadScript('https://cdn.jsdelivr.net/npm/browser-image-compression@2.0.2/dist/browser-image-compression.js', 'imageCompression');
     }
+
+    // Load Firebase Storage (for images)
+    let _storageInitialized = false;
+    async function ensureFirebaseStorage() {
+      if (_storageInitialized) return;
+      if (!window.firebase.storage) {
+        await loadScript('https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js', null);
+      }
+      _storageInitialized = true;
+    }
+
+    // Load FileSaver (for downloading docs)
+    async function ensureFileSaver() {
+      if (window.saveAs) return;
+      await loadScript('https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/1.3.8/FileSaver.min.js', 'saveAs');
+    }
+
+    // Load Firebase Auth (for accounts login/settings validation)
+    async function ensureFirebaseAuth() {
+      if (window.firebase && window.firebase.auth) return;
+      await loadScript('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js', null);
+    }
+
+    // Defer non-critical startup settle tasks to idle times
+    function runAfterStartupSettles(fn, delay = 8000) {
+      const run = () => {
+        try {
+          fn();
+        } catch (e) {
+          console.warn("Deferred startup task failed:", e);
+        }
+      };
+      if ('requestIdleCallback' in window) {
+        requestIdleCallback(run, { timeout: delay });
+      } else {
+        setTimeout(run, delay);
+      }
+    }
+
+    // Autosave helper for Admission Center fields
+    let autosaveDebounce;
+    function triggerAdmissionAutosave() {
+        clearTimeout(autosaveDebounce);
+        autosaveDebounce = setTimeout(autosaveAdmissionForm, 1000);
+    }
+
+    function autosaveAdmissionForm() {
+        const modal = document.getElementById('admission-system');
+        if (!modal || modal.style.display !== 'flex') return;
+        const data = {
+            inputs: {},
+            pdfValues: pdfValues,
+            nbValues: nbValues,
+            currentMode: currentMode,
+            currentDraftId: currentDraftId
+        };
+        document.querySelectorAll('#admission-system input, #admission-system textarea, #admission-system select').forEach(el => {
+            if (el.id) {
+                if (el.type === 'checkbox') {
+                    data.inputs[el.id] = el.checked;
+                } else if (el.type === 'radio') {
+                    if (el.checked) {
+                        data.inputs[el.id] = el.value;
+                    }
+                } else {
+                    data.inputs[el.id] = el.value;
+                }
+            }
+        });
+        localStorage.setItem('autosave_admission_draft', JSON.stringify(data));
+    }
+
+    function restoreAdmissionAutosave() {
+        const raw = localStorage.getItem('autosave_admission_draft');
+        if (!raw) return;
+        try {
+            const data = JSON.parse(raw);
+            if (data.pdfValues) pdfValues = data.pdfValues;
+            if (data.nbValues) nbValues = data.nbValues;
+            if (data.currentDraftId) currentDraftId = data.currentDraftId;
+            
+            if (data.inputs) {
+                Object.keys(data.inputs).forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) {
+                        if (el.type === 'checkbox') {
+                            el.checked = data.inputs[id];
+                        } else if (el.type === 'radio') {
+                            const radio = document.querySelector(`input[name="${el.name}"][value="${data.inputs[id]}"]`);
+                            if (radio) radio.checked = true;
+                        } else {
+                            el.value = data.inputs[id];
+                        }
+                        el.dispatchEvent(new Event('input', { bubbles: true }));
+                        el.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                });
+            }
+            if (data.currentMode) {
+                isLoadingDraft = true;
+                setMode(data.currentMode);
+                isLoadingDraft = false;
+            }
+            document.getElementById('adm-autosave-banner').style.display = 'none';
+        } catch (e) {
+            console.warn("Failed to restore autosaved draft:", e);
+        }
+    }
+
+    function discardAdmissionAutosave() {
+        localStorage.removeItem('autosave_admission_draft');
+        document.getElementById('adm-autosave-banner').style.display = 'none';
+        launchAdmissionSystem(true); // reset inputs
+    }
+
+    function clearAdmissionAutosave() {
+        localStorage.removeItem('autosave_admission_draft');
+        const banner = document.getElementById('adm-autosave-banner');
+        if (banner) banner.style.display = 'none';
+    }
+    
+    // Throttles default accounts population checks to run once a week
+    function runDefaultUsersMaintenance({ force = false } = {}) {
+      const key = 'defaultUsersMaintenanceAt';
+      const lastRun = Number(localStorage.getItem(key) || 0);
+      const oneWeek = 7 * 24 * 60 * 60 * 1000;
+
+      if (!force && Date.now() - lastRun < oneWeek) {
+        return Promise.resolve();
+      }
+
+      localStorage.setItem(key, String(Date.now()));
+      return initDefaultUsers().catch(e => {
+        localStorage.removeItem(key);
+        console.warn("Default users maintenance failed:", e);
+      });
+    }
   </script>
 </head>
 <body>
   <h1>Pediatric Handover</h1>
   
   <div class="top-buttons">
-    <button class="add" onclick="toggleForm()">Add Patient</button>
-    <button class="btn-green" onclick="launchAdmissionSystem(true)">Admission</button>
-    <button class="btn-teal" onclick="launchDischargeSystem()">DC</button>
+    <button class="btn-teal" onclick="launchAdmissionSystem(true)">Admission</button>
+    <button class="btn-green" onclick="launchDischargeSystem()">DC</button>
 <div class="dropdown">
       <button class="dropdown-btn" onclick="togglePrintDropdown()">▼</button>
       <div class="dropdown-content" id="printDropdown">
@@ -696,12 +1040,25 @@
         <a onclick="printNew()">Print New</a>
       </div>
     </div>
+    <!-- User Profile Dropdown -->
+    <div class="user-profile-menu" id="user-profile-container" style="display:none;">
+      <button class="profile-trigger" id="profile-trigger-btn" onclick="toggleProfileDropdown()">
+        <svg class="profile-icon-svg" aria-hidden="true" viewBox="0 0 16 16">
+          <path d="M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6m2-3a2 2 0 1 1-4 0 2 2 0 0 1 4 0m4 8c0 1-1 1-1 1H3s-1 0-1-1 1-4 6-4 6 3 6 4m-1-.004c-.001-.246-.154-.986-.832-1.664C11.516 10.68 10.289 10 8 10s-3.516.68-4.168 1.332c-.678.678-.83 1.418-.832 1.664z"/>
+        </svg><span id="active-user-display">User</span>
+      </button>
+      <div class="profile-dropdown" id="profileDropdown">
+        <button class="profile-dropdown-item" id="btn-change-credentials" onclick="openProfileSettings()">Change Credentials</button>
+        <button class="profile-dropdown-item" id="btn-admin-panel" style="display:none;" onclick="openAdminPanel()">Reset Intern Accounts</button>
+        <button class="profile-dropdown-item logout" onclick="logoutUser()">Log Out</button>
+      </div>
+    </div>
     <button class="theme-toggle" onclick="toggleDarkMode()" aria-label="Toggle theme"></button>
   </div>
 
   <div class="top-panel">
     <div id="handoverHeader" class="panel-card">
-      <strong>Date:</strong> <span id="handoverDate">2025-09-15</span>
+      <strong>Date:</strong> <span id="handoverDate">15-09-2025</span>
       <table>
         <tbody>
           <tr><th></th><th>Morning</th><th>Evening</th><th>Night</th></tr>
@@ -710,7 +1067,7 @@
           <tr><td>Total Admissions</td><td colspan="3" id="totalAd">0</td></tr>
           <tr><td>Total Discharges</td><td colspan="3" id="totalDis">0</td></tr>
           <tr><td>Total Patients</td><td colspan="3" id="totalCount">0</td></tr>
-          <tr><td>By ward</td><td colspan="3" id="wardBreakdown">PW (0), GW (0), SW (0), PVT (0), ICU (0), NICU (0), ER (0)</td></tr>
+          <tr><td>By ward</td><td colspan="3" id="wardBreakdown">ER: 0, PW: 0, GW: 0, MW: 0, SW: 0, PVT: 0, ICU: 0, NICU: 0</td></tr>
         </tbody>
       </table>
     </div>
@@ -718,36 +1075,6 @@
       <strong>Notes/Pending work</strong>
       <textarea id="notesText" placeholder="Pending tasks, notes..." oninput="saveNotes(this.value)"style="height: 287px;"></textarea>
     </div>
-  </div>
-
-  <div class="form-section" id="formSection">
-    <input type="text" id="name" placeholder="Name" required>
-    <div style="display:flex; gap:10px;">
-        <input type="text" id="hno" placeholder="HNo." required style="flex:1;">
-        <input type="text" id="nid" placeholder="NID" style="flex:1;">
-    </div>
-    <input type="text" id="doa" placeholder="Date of Admission (YYYY-MM-DD)" required>
-    <input type="text" id="age" placeholder="Age" required>
-    <div class="age-toggle" id="form-age-toggle">
-      <label><input type="radio" id="form-radio-manual" name="formAgeMode" value="manual" checked onchange="toggleAutoInputsForm()"> Manual</label>
-      <label><input type="radio" id="form-radio-auto" name="formAgeMode" value="auto" onchange="toggleAutoInputsForm()"> Auto (HOL/DOL)</label>
-      <div class="auto-age-inputs" id="form-auto-age-inputs" style="display: none">
-        <input type="date" id="dob" placeholder="Date of Birth (YYYY-MM-DD)">
-        <input type="time" id="dot" placeholder="Time of Birth (HH:MM)">
-      </div>
-    </div>
-    <select id="shift" required><option value="Morning">Morning Shift</option><option value="Evening">Evening Shift</option><option value="Night">Night Shift</option></select>
-    <input type="text" id="bed" placeholder="Bed" required>
-    <select id="sex"><option value="Male">Male</option><option value="Female">Female</option></select>
-    <input type="text" id="weight" placeholder="Weight" required>
-    <input type="text" id="diagnosis" placeholder="Diagnosis">
-    <textarea id="medications" placeholder="Medications"></textarea>
-    <input type="text" id="issues" placeholder="Issues">
-    <textarea id="hopi" placeholder="HOPI"></textarea>
-    <select id="ward"><option value="PW">PW</option><option value="GW">GW</option><option value="SW">SW</option><option value="PVT">PVT</option><option value="ICU">ICU</option><option value="NICU">NICU</option><option value="ER">ER</option></select>
-    <textarea id="plan" placeholder="Plan"></textarea>
-    <div class="new-checkbox"><label><input type="checkbox" id="isNew" checked> New</label></div>
-    <button onclick="addPatient()">Submit</button>
   </div>
 
   <div id="wardsContainer"></div>
@@ -783,12 +1110,12 @@
                 </div>
              </div>
              <div>
-                <div class="compact-grid">
-                   <div><span class="sleek-label">Ward</span><div contenteditable="true" id="det-ward" class="sleek-input" data-field="ward" onblur="updateFromDetail('ward', this.innerText)"></div></div>
-                   <div><span class="sleek-label">Bed</span><div contenteditable="true" id="det-bed" class="sleek-input" data-field="bed" onblur="updateFromDetail('bed', this.innerText)"></div></div>
-                   <div><span class="sleek-label">Age</span><div contenteditable="true" id="det-age" class="sleek-input" data-field="age" onblur="updateFromDetail('age', this.innerText)"></div></div>
-                   <div><span class="sleek-label">Sex</span><div contenteditable="true" id="det-sex" class="sleek-input" data-field="sex" onblur="updateFromDetail('sex', this.innerText)"></div></div>
-                   <div><span class="sleek-label">Wt</span><div contenteditable="true" id="det-weight" class="sleek-input" data-field="weight" onblur="updateFromDetail('weight', this.innerText)"></div></div>
+                <div class="compact-grid" style="grid-template-columns: repeat(6, 1fr);">
+                   <div style="grid-column: 1 / span 2; grid-row: 1;"><span class="sleek-label">Ward</span><div contenteditable="true" id="det-ward" class="sleek-input" data-field="ward" onblur="updateFromDetail('ward', this.innerText)"></div></div>
+                   <div style="grid-column: 3 / span 2; grid-row: 1;"><span class="sleek-label">Bed</span><div contenteditable="true" id="det-bed" class="sleek-input" data-field="bed" onblur="updateFromDetail('bed', this.innerText)"></div></div>
+                   <div style="grid-column: 1 / span 2; grid-row: 2;"><span class="sleek-label">Age</span><div contenteditable="true" id="det-age" class="sleek-input" data-field="age" onblur="updateFromDetail('age', this.innerText)"></div></div>
+                   <div style="grid-column: 3 / span 2; grid-row: 2;"><span class="sleek-label">Sex</span><div contenteditable="true" id="det-sex" class="sleek-input" data-field="sex" onblur="updateFromDetail('sex', this.innerText)"></div></div>
+                   <div style="grid-column: 5 / span 2; grid-row: 2;"><span class="sleek-label">Wt</span><div contenteditable="true" id="det-weight" class="sleek-input" data-field="weight" onblur="updateFromDetail('weight', this.innerText)"></div></div>
                 </div>
              </div>
           </div>
@@ -858,6 +1185,13 @@
       </div>
       <button onclick="closeAdmissionSystem()" style="background:none; border:none; font-size:24px; cursor:pointer; color:var(--text);">×</button>
     </div>
+    <div id="adm-autosave-banner" style="display:none; background:var(--box-blue-bg); color:var(--text); padding:10px 20px; border-bottom:1px solid var(--border); align-items:center; justify-content:space-between; font-size:13px; font-weight:600;">
+      <span>We found an unsaved draft from your last session.</span>
+      <div style="display:flex; gap:8px;">
+        <button class="btn-sleek" onclick="restoreAdmissionAutosave()" style="background:#28a745; padding:4px 12px; font-size:11px; color:white;">Restore</button>
+        <button class="btn-sleek" onclick="discardAdmissionAutosave()" style="background:#dc3545; padding:4px 12px; font-size:11px; color:white;">Discard</button>
+      </div>
+    </div>
     <div id="adm-body">
       <div class="adm-sidebar" id="admSidebar">
         <div class="mode-card active" id="btn-mode-form" onclick="setMode('form')">
@@ -895,10 +1229,10 @@
               <div class="form-group"><label>Hosp. No.</label><input type="text" id="f-hosp-no" oninput="updateVisualField('hid', this.value)"></div>
               <div class="form-group"><label>NID No.</label><input type="text" id="f-nid-no"></div>
               
-              <div class="form-group"><label>DOA</label><input type="text" id="f-doa" oninput="updateVisualField('doa', this.value)"></div>
-              <div class="form-group"><label>Shift</label><select id="f-shift"><option>Morning</option><option>Evening</option><option>Night</option></select></div>
-              <div class="form-group"><label>Ward</label><select id="f-ward" onchange="updateVisualField('ward', this.value)"><option>PW</option><option>GW</option><option>SW</option><option>PVT</option><option>ICU</option><option>NICU</option><option>ER</option></select></div>
               <div class="form-group"><label>Bed</label><input type="text" id="f-bed" oninput="updateVisualField('bed', this.value)"></div>
+              <div class="form-group"><label>DOA</label><input type="text" id="f-doa" oninput="updateVisualField('doa', this.value)" onblur="this.value=formatDateForDisplay(this.value); updateVisualField('doa', this.value)"></div>
+              <div class="form-group"><label>Shift</label><select id="f-shift"><option>Morning</option><option>Evening</option><option>Night</option></select></div>
+              <div class="form-group"><label>Ward</label><select id="f-ward" onchange="updateVisualField('ward', this.value)"><option>PW</option><option>GW</option><option>MW</option><option>SW</option><option>PVT</option><option>ICU</option><option>NICU</option><option>ER</option></select></div>
               
               <div class="form-group"><label>Age</label>
                   <input type="text" id="f-age" value=" years" placeholder="Enter age or select Auto" oninput="updateVisualField('age', this.value)">
@@ -937,10 +1271,10 @@
               <div class="form-group"><label>Hosp. No.</label><input type="text" id="nb-f-hosp-no" oninput="updateNbField('Text29', this.value); syncNbVisualField('Text29', this.value);"></div>
               <div class="form-group"><label>NID No.</label><input type="text" id="nb-f-nid-no" oninput="updateNbField('Text42', this.value); syncNbVisualField('Text42', this.value);"></div>
               
-              <div class="form-group"><label>DOA</label><input type="text" id="nb-f-doa"></div>
-              <div class="form-group"><label>Shift</label><select id="nb-f-shift"><option>Morning</option><option>Evening</option><option>Night</option></select></div>
-              <div class="form-group"><label>Ward</label><select id="nb-f-ward"><option>NICU</option><option>PW</option><option selected>GW</option><option>SW</option><option>PVT</option><option>ICU</option><option>ER</option></select></div>
               <div class="form-group"><label>Bed</label><input type="text" id="nb-f-bed"></div>
+              <div class="form-group"><label>DOA</label><input type="text" id="nb-f-doa" onblur="this.value=formatDateForDisplay(this.value)"></div>
+              <div class="form-group"><label>Shift</label><select id="nb-f-shift"><option>Morning</option><option>Evening</option><option>Night</option></select></div>
+              <div class="form-group"><label>Ward</label><select id="nb-f-ward"><option>NICU</option><option>PW</option><option selected>GW</option><option>MW</option><option>SW</option><option>PVT</option><option>ICU</option><option>ER</option></select></div>
               
               <div class="form-group">
                   <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -1377,13 +1711,28 @@
     };
     firebase.initializeApp(firebaseConfig);
     const db = firebase.firestore();
-    const storage = firebase.storage();
+    db.enablePersistence({ synchronizeTabs: true })
+      .catch(err => {
+          if (err.code == 'failed-precondition') {
+              console.warn("Firestore persistence failed (multiple tabs open)");
+          } else if (err.code == 'unimplemented') {
+              console.warn("Firestore persistence unimplemented in this browser");
+          }
+      });
+    // Firebase Storage is loaded on-demand
+    let _storage = null;
+    async function getStorage() {
+      if (_storage) return _storage;
+      await ensureFirebaseStorage();
+      _storage = firebase.storage();
+      return _storage;
+    }
 
     // --- LAZY LOADING VARIABLES ---
     let isDischargeExpanded = false;
     let activeUnsub = null;
     let dischargeUnsub = null;
-    const activeWards = ["PW","GW","SW","PVT","ICU","NICU","ER"];
+    const activeWards = ["ER","PW","GW","MW","SW","PVT","ICU","NICU"];
 
     // --- CONFIGURATION ---
     const PDF_URL = 'https://raw.githubusercontent.com/nuhadwrk/admission/main/Admission.pdf';
@@ -1436,7 +1785,35 @@ HR:   RR:   SpO2:   `,
 
     // --- UTILS ---
     function getOrdinalSuffix(n) { const l=n%10, t=n%100; if(t>=11&&t<=13)return'th'; return l===1?'st':l===2?'nd':l===3?'rd':'th'; }
-    function calculateDaysAdmitted(doa) { try{ const d=new Date(doa), t=new Date(); t.setHours(0,0,0,0); d.setHours(0,0,0,0); const diff=Math.floor((t-d)/86400000)+1; return diff<=0?'1st DOA':`${diff}${getOrdinalSuffix(diff)} DOA`; }catch(e){return'1st DOA';} }
+    function formatDateForDisplay(value) {
+        const text = String(value ?? '').trim();
+        const match = text.match(/^(\d{4})([^\d])(\d{1,2})\2(\d{1,2})$/);
+        if (!match) return text;
+        return `${match[4]}${match[2]}${match[3]}${match[2]}${match[1]}`;
+    }
+    function parseDateForOrder(value) {
+        const text = String(value ?? '').trim();
+        let match = text.match(/^(\d{4})([^\d])(\d{1,2})\2(\d{1,2})$/);
+        if (match) return new Date(Number(match[1]), Number(match[3]) - 1, Number(match[4]));
+        match = text.match(/^(\d{1,2})([^\d])(\d{1,2})\2(\d{4})$/);
+        if (match) return new Date(Number(match[4]), Number(match[3]) - 1, Number(match[1]));
+        match = text.match(/^(\d{1,2})([^\d])(\d{1,2})\2(\d{2})$/);
+        if (match) return new Date(2000 + Number(match[4]), Number(match[3]) - 1, Number(match[1]));
+        return new Date(text);
+    }
+    function calculateDaysAdmitted(doa) { try{ const d=parseDateForOrder(doa), t=new Date(); if(isNaN(d.getTime())) return '1st DOA'; t.setHours(0,0,0,0); d.setHours(0,0,0,0); const diff=Math.floor((t-d)/86400000)+1; return diff<=0?'1st DOA':`${diff}${getOrdinalSuffix(diff)} DOA`; }catch(e){return'1st DOA';} }
+    function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, ch => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+        })[ch]);
+    }
+    function escapeAttr(value) {
+        return escapeHtml(value);
+    }
     
     function calculateNeonatalAge(dob, dot) { try{ if(!dob||!dot)return{display:'?'}; const b=new Date(`${dob}T${dot}:00`); if(isNaN(b.getTime()))return{display:'?'}; const n=new Date(), h=Math.floor((n-b)/3600000), d=Math.floor(h/24)+1; return {days:d,hours:h,display:h<=96?`${d}${getOrdinalSuffix(d)} DOL (${h} HOL)`:`${d}${getOrdinalSuffix(d)} DOL`}; }catch(e){return{days:1,hours:24,display:'?'};} }
     // Helper to get dynamic age for both Cards and Modals
@@ -1534,8 +1911,20 @@ function getDisplayAge(p) {
     let historySortOrder = 'newest'; // Global sort order: 'newest' or 'oldest'
 
     function formatLogsToHtml(logsStr, patientId, limitToLast3 = false, allowEdit = false, sortOrder = 'newest') {
-        if (!logsStr) return allowEdit ? '' : '<div style="font-size:12px; color:#888; font-style:italic; padding-left:5px;">No logs</div>';
-        let entries = logsStr.split('•').filter(e => e.trim().length > 0);
+        if (!logsStr || (Array.isArray(logsStr) && logsStr.length === 0)) {
+            return allowEdit ? '' : '<div style="font-size:12px; color:#888; font-style:italic; padding-left:5px;">No logs</div>';
+        }
+        let entries = [];
+        if (Array.isArray(logsStr)) {
+            entries = [...logsStr];
+        } else {
+            entries = logsStr.split('•').filter(e => e.trim().length > 0).map(e => {
+                const lines = e.trim().split('\n');
+                const datePart = lines[0].trim();
+                const body = lines.slice(1).join('\n').trim();
+                return { date: datePart, body: body, id: '' };
+            });
+        }
 
         // Apply sort order (newest = reverse, oldest = keep original)
         if (sortOrder === 'newest') {
@@ -1545,25 +1934,34 @@ function getDisplayAge(p) {
         if (limitToLast3) { entries = entries.slice(0, 3); allowEdit = false; }
         
         let html = '';
-        entries.forEach(e => {
-            const lines = e.trim().split('\n');
-            const datePart = lines[0].trim();
-            const body = lines.slice(1).join('\n').trim();
+        entries.forEach(item => {
+            if (!item.date || !item.body) return;
+            const datePart = item.date.trim();
+            const body = item.body.trim();
+            const safeBody = escapeHtml(body);
+            const logIdAttr = item.id ? `data-log-id="${escapeAttr(item.id)}"` : '';
             
             if(body) {
-                // The Date itself is now the clickable Copy trigger
-                const clickableDate = `<span style="cursor:pointer; transition: color 0.2s;" title="Click to copy log" onclick="copyLogText(this, '${datePart}')">${datePart}</span>`;
+                const dashIdx = datePart.lastIndexOf(' - ');
+                let dateAndDoa = datePart;
+                let userPart = '';
+                if (dashIdx !== -1) {
+                    dateAndDoa = datePart.substring(0, dashIdx).trim();
+                    userPart = datePart.substring(dashIdx).trim();
+                }
+                const clickableDate = `<span style="cursor:pointer; transition: color 0.2s;" title="Click to copy log" data-original-label="${escapeAttr(dateAndDoa)}" onclick="copyLogText(this)">${escapeHtml(dateAndDoa)}</span>`;
+                const userSpan = userPart ? `<span style="color:var(--text-secondary); opacity:0.75; font-weight:normal; font-size:12px; margin-left:4px;">${escapeHtml(userPart)}</span>` : '';
                 
                 if (allowEdit) {
-                    html += `<li class="history-item editable-item">
-                                <div class="history-date">${clickableDate}</div>
-                                <div class="history-text" contenteditable="false" onblur="saveLogsFromDom('${patientId}', this)">${body}</div>
+                    html += `<li class="history-item editable-item" ${logIdAttr}>
+                                <div class="history-date">${clickableDate}${userSpan}</div>
+                                <div class="history-text" contenteditable="false" onblur="saveLogsFromDom('${patientId}', this)">${safeBody}</div>
                                 <span class="log-delete-btn" onclick="deleteLogItem(this, '${patientId}')" title="Delete Log">×</span>
                              </li>`;
                 } else {
-                    html += `<li class="history-item">
-                                <div class="history-date">${clickableDate}</div>
-                                <div class="history-text">${body}</div>
+                    html += `<li class="history-item" ${logIdAttr}>
+                                <div class="history-date">${clickableDate}${userSpan}</div>
+                                <div class="history-text">${safeBody}</div>
                              </li>`;
                 }
             }
@@ -1573,7 +1971,40 @@ function getDisplayAge(p) {
         const listId = limitToLast3 ? `recent-list-${patientId}` : `full-list-${patientId}`;
         return `<ul class="history-list" id="${listId}">${html}</ul>`;
     }
-    function copyLogText(labelEl, originalText) {
+
+    function getRecentLogsFromLegacy(logsStr) {
+        if (!logsStr || typeof logsStr !== 'string') return [];
+        return logsStr.split('•')
+            .filter(e => e.trim().length > 0)
+            .map(e => {
+                const lines = e.trim().split('\n');
+                return {
+                    date: lines[0].trim(),
+                    body: lines.slice(1).join('\n').trim(),
+                    id: ''
+                };
+            })
+            .filter(item => item.date && item.body)
+            .slice(-3);
+    }
+
+    function getRecentLogsForDisplay(p) {
+        if (p && typeof p.logs === 'string' && p.logs.trim().length > 0) {
+            return getRecentLogsFromLegacy(p.logs);
+        }
+        return p ? (p.recentLogs || '') : '';
+    }
+
+    function updateLegacyLogs(patientId, logs) {
+        const recentLogs = getRecentLogsFromLegacy(logs);
+        if (localPatients[patientId]) {
+            localPatients[patientId].logs = logs;
+            localPatients[patientId].recentLogs = recentLogs;
+        }
+        return db.collection('patients').doc(patientId).update({ logs, recentLogs });
+    }
+
+    function copyLogText(labelEl) {
         // Find the text block inside the same list item
         const logItem = labelEl.closest('.history-item');
         const textToCopy = logItem.querySelector('.history-text').innerText.trim();
@@ -1586,7 +2017,7 @@ function getDisplayAge(p) {
             labelEl.style.color = '#28a745'; // Success green
             
             setTimeout(() => {
-                labelEl.innerText = originalText;
+                labelEl.innerText = labelEl.dataset.originalLabel || '';
                 labelEl.style.color = ''; // Revert to default primary color
             }, 1000);
         }).catch(err => {
@@ -1595,6 +2026,11 @@ function getDisplayAge(p) {
     }
 
     function toggleEditHistory(id, context) {
+        const isReadonly = !!(window.currentUserRole && window.currentUserRole.startsWith('readonly'));
+        if (isReadonly) {
+            alert("Read-only accounts cannot edit plan history.");
+            return;
+        }
         const patientId = context === 'modal' ? currentPatientId : id;
         const listId = context === 'modal' ? 'history-list' : `full-list-${patientId}`;
         const listEl = document.getElementById(listId);
@@ -1612,73 +2048,64 @@ function getDisplayAge(p) {
         }
     }
 
-function saveLogsFromDom(patientId, element) {
-        const listContainer = element.closest('ul');
-        if (!listContainer) return;
-        
-        const items = listContainer.querySelectorAll('li.history-item');
-        let logEntries = [];
-        
-        items.forEach(li => {
-            const dateText = li.querySelector('.history-date').innerText.trim();
-            const bodyText = li.querySelector('.history-text').innerText.trim();
-            if (dateText && bodyText) { 
-                logEntries.push(`• ${dateText}\n ${bodyText}\n\n`); 
-            }
-        });
-
-        // FIX: Check global sort order to prevent reversing the list unintentionally
-        let reconstructedLogs = '';
-        
-        // If UI is showing Oldest First, the DOM list is ALREADY chronological.
-        // If UI is showing Newest First (default), we must reverse it to store it chronologically in DB.
-        if (typeof historySortOrder !== 'undefined' && historySortOrder === 'oldest') {
-             reconstructedLogs = logEntries.join('');
-        } else {
-             reconstructedLogs = logEntries.reverse().join('');
+async function saveLogsFromDom(patientId, element) {
+    const listContainer = element.closest('ul');
+    if (!listContainer) return;
+    
+    const items = listContainer.querySelectorAll('li.history-item');
+    let logEntries = [];
+    
+    items.forEach(li => {
+        const dateText = li.querySelector('.history-date').innerText.trim();
+        const bodyText = li.querySelector('.history-text').innerText.trim();
+        if (dateText && bodyText) { 
+            logEntries.push(`• ${dateText}\n ${bodyText}\n\n`); 
         }
+    });
 
-        db.collection('patients').doc(patientId).update({ logs: reconstructedLogs })
-          .catch(e => console.error("Error saving logs", e));
+    const reconstructedLogs = (typeof historySortOrder !== 'undefined' && historySortOrder === 'oldest')
+        ? logEntries.join('')
+        : logEntries.reverse().join('');
+
+    try {
+        await updateLegacyLogs(patientId, reconstructedLogs);
+        updateCardLogsUI(patientId);
+    } catch (e) {
+        console.error("Error saving logs", e);
     }
+}
 
-function deleteLogItem(btn, patientId) {
-        if(!confirm("Delete this log entry?")) return;
-        
-        const li = btn.closest('li');
-        const listContainer = li.closest('ul'); // 1. Capture parent BEFORE removing child
-        
-        li.remove(); // 2. Remove the visual item
-        
-        // 3. Reconstruct the log string from the remaining items
-        const items = listContainer.querySelectorAll('li.history-item');
-        let logEntries = [];
-        
-        items.forEach(item => {
-            const dateText = item.querySelector('.history-date').innerText.trim();
-            const bodyText = item.querySelector('.history-text').innerText.trim();
-            if (dateText && bodyText) { 
-                logEntries.push(`• ${dateText}\n ${bodyText}\n\n`); 
-            }
-        });
-        
-        // 4. Handle Sorting: Ensure DB is always saved Chronological (Oldest -> Newest)
-        // If UI is showing Newest First (default), we must reverse list before saving.
-        // If UI is showing Oldest First, the list is already correct.
-        let reconstructedLogs = '';
-        if (typeof historySortOrder !== 'undefined' && historySortOrder === 'oldest') {
-             reconstructedLogs = logEntries.join('');
-        } else {
-             reconstructedLogs = logEntries.reverse().join('');
+async function deleteLogItem(btn, patientId) {
+    if(!confirm("Delete this log entry?")) return;
+    
+    const li = btn.closest('li');
+    const listContainer = li.closest('ul');
+    
+    li.remove();
+    
+    const items = listContainer.querySelectorAll('li.history-item');
+    let logEntries = [];
+    
+    items.forEach(item => {
+        const dateText = item.querySelector('.history-date').innerText.trim();
+        const bodyText = item.querySelector('.history-text').innerText.trim();
+        if (dateText && bodyText) { 
+            logEntries.push(`• ${dateText}\n ${bodyText}\n\n`); 
         }
-        
-        // 5. Save to Firestore
-        db.collection('patients').doc(patientId).update({ logs: reconstructedLogs })
-            .catch(e => {
-                console.error("Error saving logs", e);
-                alert("Failed to delete log from server.");
-            });
+    });
+    
+    const reconstructedLogs = (typeof historySortOrder !== 'undefined' && historySortOrder === 'oldest')
+        ? logEntries.join('')
+        : logEntries.reverse().join('');
+    
+    try {
+        await updateLegacyLogs(patientId, reconstructedLogs);
+        updateCardLogsUI(patientId);
+    } catch (e) {
+        console.error("Error deleting log", e);
+        alert("Failed to delete log from server.");
     }
+}
 
     function checkLogInput(id) {
         const el = document.getElementById(`new-plan-${id}`);
@@ -1722,7 +2149,7 @@ function deleteLogItem(btn, patientId) {
     function loadDcPatients() {
         const select = document.getElementById('dc-patient-select');
         select.innerHTML = '<option value="">-- Select Patient --</option>';
-        const wards = ["NICU", "ICU", "PW", "GW", "SW", "PVT", "ER"];
+        const wards = ["ER", "PW", "GW", "MW", "SW", "PVT", "ICU", "NICU"];
         const grouped = {};
         Object.values(localPatients).forEach(p => {
             if(p.ward === 'Discharge') return;
@@ -1748,7 +2175,7 @@ function deleteLogItem(btn, patientId) {
     function autoResize(el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
     function formatDateDDMMYYYY(iso) {
         if(!iso) return '';
-        try { const d = new Date(iso); if(isNaN(d.getTime())) return iso; return `${String(d.getDate()).padStart(2,'0')}-${String(d.getMonth()+1).padStart(2,'0')}-${d.getFullYear()}`; } catch(e) { return iso; }
+        return formatDateForDisplay(iso);
     }
 
     function updateDcTemplate() {
@@ -1939,7 +2366,7 @@ let admHist = "";
             const datePart = lines[0].trim();
             const body = lines.slice(1).join('\n').trim();
             if(body) {
-                html += `<div class="dc-history-item"><div class="dc-history-date">${datePart}</div><div class="dc-history-text">${body}</div></div>`;
+                html += `<div class="dc-history-item"><div class="dc-history-date">${escapeHtml(datePart)}</div><div class="dc-history-text">${escapeHtml(body)}</div></div>`;
             }
         });
         container.innerHTML = html;
@@ -2020,6 +2447,7 @@ async function generateDcDocx() {
             const out = doc.getZip().generate({ type:"blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
             
             // Filename: [Hospital No] [Name].docx
+            await ensureFileSaver();
             saveAs(out, `${data.mrn} ${rawName.split('(')[0].trim()}.docx`);
         } catch(e) {
             console.error(e); alert("Error: " + e.message);
@@ -2050,10 +2478,11 @@ async function generateDcDocx() {
 
                     // Delete associated images from storage
                     if (patient.images && patient.images.length > 0) {
+                        const store = await getStorage();
                         for (const img of patient.images) {
                             if (img.url && img.url.includes('firebasestorage')) {
                                 try {
-                                    await storage.refFromURL(img.url).delete();
+                                    await store.refFromURL(img.url).delete();
                                 } catch (e) {
                                     console.warn('Error deleting image:', e);
                                 }
@@ -2075,9 +2504,10 @@ async function generateDcDocx() {
                 if (ts > 0 && ts < twentyFourHoursAgo) {
                     console.log(`Auto-cleanup: Deleting draft ${doc.id} created on ${new Date(ts).toLocaleDateString()}`);
                     if (p.images && p.images.length > 0) {
+                        const store = await getStorage();
                         for (const img of p.images) {
                             if (img.url && img.url.includes('firebasestorage')) {
-                                try { await storage.refFromURL(img.url).delete(); } catch(e) {}
+                                try { await store.refFromURL(img.url).delete(); } catch(e) {}
                             }
                         }
                     }
@@ -2114,23 +2544,177 @@ async function generateDcDocx() {
             }, 10);
         }
     });
-    window.onload = function() {
+    // Unified startup orchestrator once user role is authenticated
+    function startAuthenticatedApp(username, role) {
+        document.getElementById('login-overlay').style.display = "none";
+        setupProfileDisplay(username, role);
         checkMobile();
+        loadSummary();
         loadPatients();
-        autoCleanup();
-        document.getElementById("handoverDate").innerText = getLocalISODate();
+        runAfterStartupSettles(autoCleanup, 15000);
+        document.getElementById("handoverDate").innerText = formatDateForDisplay(getLocalISODate());
         fetch(ANCHORS_URL).then(r=>r.json()).then(d=> anchors = d.anchorsByPage || d);
     }
 
+    async function bootApp() {
+        // 1. Check if there is a cached session in localStorage for instant restore
+        const sessionDocId = localStorage.getItem('currentUserDocId');
+        const sessionUsername = localStorage.getItem('currentUsername');
+        const sessionRole = localStorage.getItem('currentUserRole');
+        const authType = localStorage.getItem('authType');
+        
+        if (sessionDocId && sessionUsername && sessionRole && authType) {
+            // Restore app layout instantly from cached credentials
+            startAuthenticatedApp(sessionUsername, sessionRole);
+            
+            // Run default users maintenance check in background (throttled)
+            runDefaultUsersMaintenance();
+            
+            // Validate session asynchronously in the background
+            if (authType === 'custom') {
+                try {
+                    const doc = await db.collection('users').doc(sessionDocId).get();
+                    if (!doc.exists) {
+                        logoutUser();
+                    } else {
+                        const u = doc.data();
+                        if (u.theme && !isLocalOnlyThemeAccount(u.username)) {
+                            localStorage.setItem('theme_' + u.username.toLowerCase(), u.theme);
+                            document.documentElement.setAttribute('data-theme', u.theme);
+                        }
+                    }
+                } catch(e) {
+                    console.warn("Session background validation error:", e);
+                }
+            } else if (authType === 'firebase') {
+                ensureFirebaseAuth().then(() => {
+                    firebase.auth().onAuthStateChanged(async (user) => {
+                        if (!user) {
+                            logoutUser();
+                        } else {
+                            try {
+                                const roleDoc = await db.collection('users').doc(user.uid).get();
+                                if (roleDoc.exists) {
+                                    const userTheme = roleDoc.data().theme;
+                                    let username = roleDoc.data().username || user.email.split('@')[0];
+                                    if (userTheme && !isLocalOnlyThemeAccount(username)) {
+                                        localStorage.setItem('theme_' + username.toLowerCase(), userTheme);
+                                        document.documentElement.setAttribute('data-theme', userTheme);
+                                    }
+                                }
+                            } catch(err) {}
+                        }
+                    });
+                });
+            }
+            return;
+        }
+        
+        // 2. Otherwise, ensure default accounts exist and show login overlay
+        document.getElementById('login-overlay').style.display = "flex";
+        localStorage.removeItem('currentUserDocId');
+        localStorage.removeItem('currentUsername');
+        localStorage.removeItem('currentUserRole');
+        localStorage.removeItem('authType');
+        
+        await ensureFirebaseAuth();
+        runDefaultUsersMaintenance(); // Runs once a week in the background.
+        
+        firebase.auth().onAuthStateChanged(async (user) => {
+            if (user) {
+                // Logged in via Firebase Auth (Doctor or Admin)
+                let username = user.email.split('@')[0];
+                let role = user.email === 'nuhad.opd@gmail.com' ? 'admin' : 'write';
+                let userTheme = null;
+                try {
+                    const roleDoc = await db.collection('users').doc(user.uid).get();
+                    if (roleDoc.exists) {
+                        role = roleDoc.data().role;
+                        userTheme = roleDoc.data().theme;
+                        if (roleDoc.data().username) {
+                            username = roleDoc.data().username;
+                        }
+                        if (user.email === 'nuhad.opd@gmail.com' && role !== 'admin') {
+                            role = 'admin';
+                            await db.collection('users').doc(user.uid).update({ role: 'admin' });
+                        }
+                    }
+                } catch(e) {
+                    console.warn("Error fetching role for Firebase user:", e);
+                }
+                localStorage.setItem('currentUserDocId', user.uid);
+                localStorage.setItem('currentUsername', username);
+                localStorage.setItem('currentUserRole', role);
+                localStorage.setItem('authType', 'firebase');
+                if (userTheme && !isLocalOnlyThemeAccount(username)) {
+                    localStorage.setItem('theme_' + username.toLowerCase(), userTheme);
+                    document.documentElement.setAttribute('data-theme', userTheme);
+                }
+                
+                startAuthenticatedApp(username, role);
+            }
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootApp, { once: true });
+    } else {
+        bootApp();
+    }
+
+    function isLocalOnlyThemeAccount(username) {
+        return String(username || '').trim().toLowerCase() === 'hmhpd';
+    }
+
+    // Attach autosave event listeners to the Admission Center inputs
+    document.getElementById('admission-system').addEventListener('input', triggerAdmissionAutosave);
+    document.getElementById('admission-system').addEventListener('change', triggerAdmissionAutosave);
+
     // --- MAIN LOGIC ---
     let currentPatientId=null, currentDraftId=null, isLoadingDraft=false, localPatients={}, chartInstance=null;
-    document.getElementById("doa").value = getLocalISODate();
-
     // --- HANDOVER SUMMARY ---
 // --- HANDOVER SUMMARY & NOTES ---
     let notesDebounce;
+    const SUMMARY_CACHE_KEY = 'handoverSummaryCache:v1';
+
+    function readSummaryFromDom() {
+      return {
+        adM:+document.getElementById('adM').value||0, adE:+document.getElementById('adE').value||0, adN:+document.getElementById('adN').value||0,
+        disM:+document.getElementById('disM').value||0, disE:+document.getElementById('disE').value||0, disN:+document.getElementById('disN').value||0,
+        notes: document.getElementById('notesText').value
+      };
+    }
+
+    function renderSummary(d = {}) {
+      ['adM','adE','adN','disM','disE','disN'].forEach(k => {
+          if (d[k] !== undefined) document.getElementById(k).value = d[k] || 0;
+      });
+      if (d.notes !== undefined) document.getElementById('notesText').value = d.notes || '';
+
+      const totalAd = (+document.getElementById('adM').value||0) + (+document.getElementById('adE').value||0) + (+document.getElementById('adN').value||0);
+      const totalDis = (+document.getElementById('disM').value||0) + (+document.getElementById('disE').value||0) + (+document.getElementById('disN').value||0);
+      document.getElementById('totalAd').innerText = totalAd;
+      document.getElementById('totalDis').innerText = totalDis;
+    }
+
+    function cacheSummary(d) {
+      try {
+        localStorage.setItem(SUMMARY_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), data: d }));
+      } catch(e) {}
+    }
+
+    function loadCachedSummary() {
+      try {
+        const cached = JSON.parse(localStorage.getItem(SUMMARY_CACHE_KEY) || 'null');
+        if (cached && cached.data) renderSummary(cached.data);
+      } catch(e) {}
+    }
+
     function saveNotes(val) {
         clearTimeout(notesDebounce);
+        const d = readSummaryFromDom();
+        d.notes = val;
+        cacheSummary(d);
         notesDebounce = setTimeout(() => {
             // Save notes securely (merge:true ensures we don't wipe numbers)
             db.collection('summaries').doc('current').set({ notes: val }, { merge: true });
@@ -2138,58 +2722,107 @@ async function generateDcDocx() {
     }
 
     function recalcSummary() {
-      const d={
-        adM:+document.getElementById('adM').value||0, adE:+document.getElementById('adE').value||0, adN:+document.getElementById('adN').value||0,
-        disM:+document.getElementById('disM').value||0, disE:+document.getElementById('disE').value||0, disN:+document.getElementById('disN').value||0,
-        // CRITICAL FIX: Include notes here so saving numbers doesn't erase them
-        notes: document.getElementById('notesText').value 
-      };
-      document.getElementById('totalAd').innerText=d.adM+d.adE+d.adN; document.getElementById('totalDis').innerText=d.disM+d.disE+d.disN;
+      const d = readSummaryFromDom();
+      renderSummary(d);
+      cacheSummary(d);
       
       // Save entire object
       db.collection('summaries').doc('current').set(d, {merge: true});
     }
 
-    // Load Data on Startup
-    db.collection('summaries').doc('current').get().then(doc=>{ 
-        if(doc.exists){ 
-            const d=doc.data(); 
-            ['adM','adE','adN','disM','disE','disN'].forEach(k=>document.getElementById(k).value=d[k]||0); 
-            
-            // FIX: Load the saved notes back into the textarea
-            if(d.notes) document.getElementById('notesText').value = d.notes;
-            
-            recalcSummary(); 
-        } 
-    });
+    // Load Data on Startup (called inside startAuthenticatedApp)
+    function loadSummary() {
+      loadCachedSummary();
+      db.collection('summaries').doc('current').get().then(doc=>{ 
+          if(doc.exists){ 
+              const d=doc.data(); 
+              renderSummary(d);
+              cacheSummary(d);
+          } 
+      });
+    }
 
     // --- PATIENT LOADING ---
+    let postCardsPreloadTimer = null;
+    let postCardsPreloadRunning = false;
+    const postCardsPreloadedIds = new Set();
+
+    function schedulePostCardsPreload() {
+      if (postCardsPreloadTimer || postCardsPreloadRunning) return;
+
+      postCardsPreloadTimer = setTimeout(() => {
+        postCardsPreloadTimer = null;
+        startPostCardsPreload();
+      }, 3000);
+    }
+
+    function startPostCardsPreload() {
+      const ids = Object.keys(localPatients).filter(id => {
+        const p = localPatients[id];
+        return p &&
+               activeWards.includes(p.ward) &&
+               !postCardsPreloadedIds.has(id) &&
+               document.getElementById(`card-${id}`);
+      });
+
+      if (ids.length === 0) return;
+
+      postCardsPreloadRunning = true;
+      let index = 0;
+
+      const runIdle = (fn) => {
+        if ('requestIdleCallback' in window) {
+          requestIdleCallback(fn, { timeout: 1500 });
+        } else {
+          setTimeout(fn, 0);
+        }
+      };
+
+      const preloadNext = () => {
+        if (index >= ids.length) {
+          postCardsPreloadRunning = false;
+          return;
+        }
+
+        const id = ids[index++];
+        const p = localPatients[id];
+        if (p && activeWards.includes(p.ward) && document.getElementById(`card-${id}`)) {
+          postCardsPreloadedIds.add(id);
+          renderHopiOnDemand(id);
+          loadFullPlanHistoryOnDemand(id);
+        }
+
+        setTimeout(() => runIdle(preloadNext), 250);
+      };
+
+      runIdle(preloadNext);
+    }
+
     function loadPatients() {
       const container = document.getElementById('wardsContainer');
-      const wards = ["PW","GW","SW","PVT","ICU","NICU","ER","Discharge"];
+      const wards = ["ER","PW","GW","MW","SW","PVT","ICU","NICU","Discharge"];
       
       if(container.innerHTML === '') {
           wards.forEach(w => {
              const sec = document.createElement('div');
+             sec.id = `section-${w}`;
              const h = document.createElement('h2');
              const g = document.createElement('div');
              
-             h.className = 'ward-header'; 
-             if(w === 'Discharge'){ 
-                 h.classList.add('discharge-header'); 
-                 h.onclick = () => toggleDischarge(w);
-                 h.innerText = `${w} (Click to load)`;
-             } else {
-                 h.innerText = `${w} (0)`;
-             }
-             
-             h.style.background = `var(--${w})`; 
-             h.id = `header-${w}`;
+	             h.className = 'ward-header'; 
+	             h.onclick = () => toggleWard(w);
+	             h.innerText = w === 'Discharge' ? `${w} (Click to load)` : `${w} (0)`;
+	             
+	             h.style.background = `var(--${w})`; 
+	             h.id = `header-${w}`;
              
              g.className = 'card-grid'; 
              g.id = `ward-${w}`;
              
-             if(w !== 'Discharge') g.classList.add('expanded');
+	             if(w !== 'Discharge') {
+                    g.classList.add('expanded');
+                    h.classList.add('expanded');
+                 }
              
              sec.appendChild(h); 
              sec.appendChild(g); 
@@ -2221,21 +2854,33 @@ async function generateDcDocx() {
                 }
             });
 
+            const isNeoOnly = window.currentUserRole === 'readonly-neonates';
             snap.docs.forEach(doc => {
                const d = doc.data();
+               if (isNeoOnly) {
+                   const isNeonate = (d.newbornData !== undefined && d.newbornData !== null && Object.keys(d.newbornData).length > 0) || d.ward === 'NICU';
+                   if (!isNeonate) return;
+               }
                if(counts[d.ward] !== undefined) counts[d.ward]++;
                totalActive++;
             });
 
             document.getElementById('totalCount').innerText = totalActive;
-            const bdText = activeWards.map(w => `${w} (${counts[w]||0})`).join(', ');
+            const bdText = activeWards.map(w => `${w}: ${counts[w]||0}`).join(', ');
             if(document.getElementById('wardBreakdown')) document.getElementById('wardBreakdown').innerText = bdText;
             
             activeWards.forEach(w => {
-               document.getElementById(`header-${w}`).innerText = `${w} (${counts[w]})`;
+               const header = document.getElementById(`header-${w}`);
+               const section = document.getElementById(`section-${w}`);
+               if (header) header.innerText = `${w} (${counts[w]})`;
+               if (section) section.style.display = counts[w] > 0 ? '' : 'none';
             });
 
+            schedulePostCardsPreload();
+
             if(currentPatientId && localPatients[currentPatientId]) refreshModalIfOpen();
+
+            // PDF-lib is loaded on demand when printing/exporting.
         });
 
         // Drafts Realtime Listener
@@ -2245,13 +2890,14 @@ async function generateDcDocx() {
             if (!draftsContainer) return;
             draftsContainer.innerHTML = '';
             
-            if (snap.empty) {
-                draftsContainer.innerHTML = '<div style="font-size: 11px; color: #888; padding: 4px;">No saved drafts</div>';
-                return;
-            }
+            const isNeoOnly = window.currentUserRole === 'readonly-neonates';
+            let hasVisibleDrafts = false;
             
             snap.docs.forEach(doc => {
                 const d = doc.data();
+                if (isNeoOnly && !d.newbornData) return;
+                hasVisibleDrafts = true;
+                
                 const docId = doc.id;
                 const name = d.name || "Unnamed Draft";
                 const hno = d.id ? ` (${d.id})` : '';
@@ -2279,10 +2925,47 @@ async function generateDcDocx() {
                 row.appendChild(delBtn);
                 draftsContainer.appendChild(row);
             });
+            
+            if (!hasVisibleDrafts) {
+                draftsContainer.innerHTML = '<div style="font-size: 11px; color: #888; padding: 4px;">No saved drafts</div>';
+            }
         });
     }
 
+    function placeCardInSortedPosition(card, p, grid) {
+        const cards = Array.from(grid.children).filter(existingCard => existingCard !== card);
+        let insertBeforeCard = null;
+
+        if (p.ward === 'Discharge') {
+            const myTime = p.dischargeTimestamp || p.timestamp || 0;
+            insertBeforeCard = cards.find(existingCard => {
+                const exP = localPatients[existingCard.getAttribute('data-id')];
+                return exP && (exP.dischargeTimestamp || exP.timestamp || 0) < myTime;
+            });
+        } else {
+            const myBed = parseInt(p.bed) || 0;
+            insertBeforeCard = cards.find(existingCard => {
+                const exP = localPatients[existingCard.getAttribute('data-id')];
+                return exP && (parseInt(exP.bed) || 0) > myBed;
+            });
+        }
+
+        if (insertBeforeCard) {
+            grid.insertBefore(card, insertBeforeCard);
+        } else {
+            grid.appendChild(card);
+        }
+    }
+
     function renderCardInCorrectWard(p) {
+        if (window.currentUserRole === 'readonly-neonates') {
+            const isNeonate = (p.newbornData !== undefined && p.newbornData !== null && Object.keys(p.newbornData).length > 0) || p.ward === 'NICU';
+            if (!isNeonate) {
+                const existing = document.getElementById(`card-${p.docId}`);
+                if (existing) existing.remove();
+                return;
+            }
+        }
         const gridId = `ward-${p.ward}`;
         const grid = document.getElementById(gridId);
         if (!grid) return;
@@ -2290,41 +2973,33 @@ async function generateDcDocx() {
         let c = document.getElementById(`card-${p.docId}`);
         if(!c) {
             c = createCard(p); 
-            const cards = Array.from(grid.children);
-            let inserted = false;
-            
-            if (p.ward === 'Discharge') {
-                 const myTime = p.dischargeTimestamp || p.timestamp || 0;
-                 for(let existingCard of cards) {
-                     const exP = localPatients[existingCard.getAttribute('data-id')];
-                     if(exP && (exP.dischargeTimestamp||exP.timestamp) < myTime) {
-                         grid.insertBefore(c, existingCard);
-                         inserted = true;
-                         break;
-                     }
-                 }
-            } else {
-                 const myBed = parseInt(p.bed) || 0;
-                 for(let existingCard of cards) {
-                     const exP = localPatients[existingCard.getAttribute('data-id')];
-                     if(exP && (parseInt(exP.bed)||0) > myBed) {
-                         grid.insertBefore(c, existingCard);
-                         inserted = true;
-                         break;
-                     }
-                 }
-            }
-            
-            if(!inserted) grid.appendChild(c);
+            placeCardInSortedPosition(c, p, grid);
         } else { 
-            if(c.parentElement !== grid) grid.appendChild(c);
+            const isInteractingWithCard = c.contains(document.activeElement);
             updateCardDOM(c, p);
+            if (c.parentElement !== grid || !isInteractingWithCard) {
+                placeCardInSortedPosition(c, p, grid);
+            }
         }
     }
 
     function removeCard(id) {
         const c = document.getElementById(`card-${id}`);
         if(c) c.remove();
+    }
+
+    function toggleWard(w) {
+        if (w === 'Discharge') {
+            toggleDischarge(w);
+            return;
+        }
+
+        const grid = document.getElementById(`ward-${w}`);
+        const header = document.getElementById(`header-${w}`);
+        if (!grid || !header) return;
+
+        grid.classList.toggle('expanded');
+        header.classList.toggle('expanded');
     }
 
     function toggleDischarge(w) { 
@@ -2361,113 +3036,133 @@ async function generateDcDocx() {
     function createCard(p) {
         const id=p.docId, c=document.createElement('div'); c.className='patient-card'; c.id=`card-${id}`; c.setAttribute('data-id',id);
         const days=calculateDaysAdmitted(p.doa), age=p.isAutoAge&&p.dob&&p.dot?calculateNeonatalAge(p.dob,p.dot).display:p.age;
+        const doaDisplay = formatDateForDisplay(p.doa);
+        const safe = value => escapeHtml(value || '');
+        
+        const isReadonly = !!(window.currentUserRole && window.currentUserRole.startsWith('readonly'));
+        const ceAttr = isReadonly ? 'contenteditable="false"' : 'contenteditable';
+        const ceClass = isReadonly ? '' : 'editable';
+        const inputDisabled = isReadonly ? 'disabled' : '';
         
         const isDischarged = p.ward === 'Discharge';
         const disText = isDischarged ? `Discharged ${formatTimestamp(p.dischargeTimestamp||p.timestamp||Date.now())}` : '';
         const disTag=`<span class="discharge-badge ${isDischarged?'discharge-active':''} card-ctrl">${disText}</span>`;
+        const newBadgeClick = isReadonly ? '' : `onclick="toggleNew('${id}')"`;
+        const newBadgeTitle = p.isNew ? 'Hide new badge' : 'Mark as new';
+        const actionMenu = isReadonly ? '' : `
+             <button class="card-menu-btn card-ctrl" type="button" onclick="toggleCardActionMenu('${id}', event)" title="Ward / delete" aria-label="Ward and delete actions"><span></span><span></span><span></span></button>
+             <div class="card-action-menu" id="card-action-menu-${id}">
+                ${["ER","PW","GW","MW","SW","PVT","ICU","NICU","Discharge"].map(w=>`<button type="button" onclick="selectCardActionWard('${id}','${w}', event)">${w}</button>`).join('')}
+                <button type="button" class="danger" onclick="confirmDeletePatient('${id}', event)">Delete</button>
+             </div>
+        `;
         
+        const roundNoteButton = isReadonly ? '' : `
+             <button type="button" class="plan-icon-btn" onclick="handleRoundNoteClick('${id}')" title="Round note" aria-label="Round note">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                   <path d="M8 2v4"></path><path d="M16 2v4"></path><path d="M7 4h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"></path><path d="M8 10h8"></path><path d="M8 14h6"></path>
+                </svg>
+             </button>
+        `;
+        const planActionButtons = `
+             <div class="plan-icon-actions">
+                ${roundNoteButton}
+                <button type="button" class="plan-icon-btn print" onclick="generatePrintOnly('${id}')" title="Print round note" aria-label="Print round note">
+                   <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M6 9V2h12v7"></path><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><path d="M6 14h12v8H6z"></path><path d="M8 18h8"></path>
+                   </svg>
+                </button>
+             </div>
+        `;
+        const logBtnContainer = isReadonly ? `
+             <div class="plan-action-row">${planActionButtons}</div>
+        ` : `
+             <p><span ${ceAttr} class="${ceClass}" id="new-plan-${id}" oninput="saveDraftPlan('${id}', this.innerText); checkLogInput('${id}');">${safe(p.currentPlanDraft)}</span></p>
+             <div class="plan-action-row">
+                <button class="log-btn" id="btn-log-${id}" ${(p.currentPlanDraft && p.currentPlanDraft.trim().length > 0) ? '' : 'disabled'} onclick="logPlan('${id}')">Log</button>
+                ${planActionButtons}
+             </div>
+        `;
+
         c.innerHTML = `
              <button class="expand-btn card-ctrl" onclick="openModal('${id}')">⛶</button>
-             <button class="delete-btn card-ctrl" onclick="deletePatient('${id}')">×</button>
-             <span class="new-badge${p.isNew?' new-active':''} card-ctrl">NEW</span>${disTag}
+             ${actionMenu}
+             <span class="new-badge${p.isNew?' new-active':''}${isReadonly?' readonly':''} card-ctrl" ${newBadgeClick} title="${newBadgeTitle}">NEW</span>${disTag}
              
-             <p class="card-field"><strong>Name:</strong> <span data-field="name" contenteditable class="editable" onblur="updateField('${id}','name',this.innerText)">${p.name}</span></p>
-             <p class="card-field"><strong style="cursor:pointer;" title="Search HNo in Dharaka" onclick="openDharakaSearch(document.getElementById('val-hno-${id}').innerText)">HNo:</strong> <span id="val-hno-${id}" data-field="id" contenteditable class="editable" onblur="updateField('${id}','id',this.innerText)">${p.id||''}</span></p>
+             <p class="card-field"><strong>Name:</strong> <span data-field="name" ${ceAttr} class="${ceClass}" onblur="updateField('${id}','name',this.innerText)">${safe(p.name)}</span></p>
+             <p class="card-field"><strong style="cursor:pointer;" title="Search HNo in Dharaka" onclick="openDharakaSearch(document.getElementById('val-hno-${id}').innerText)">HNo:</strong> <span id="val-hno-${id}" data-field="id" ${ceAttr} class="${ceClass}" onblur="updateField('${id}','id',this.innerText)">${safe(p.id)}</span></p>
     
-    <p class="card-field"><strong style="cursor:pointer;" title="Click to copy NID" onclick="copyFromLabel('val-nid-${id}', this, 'NID:')">NID:</strong> <span id="val-nid-${id}" data-field="nid" contenteditable class="editable" onblur="updateField('${id}','nid',this.innerText)">${p.nid||''}</span></p>
-             <p class="card-field"><strong>DOA:</strong> <span style="display:inline-flex; gap:5px; align-items:baseline;"><span data-field="doa" contenteditable class="editable" onblur="updateField('${id}','doa',this.innerText)">${p.doa||''}</span> <span>(${days})</span></span></p>
-             <p class="card-field"><strong>Shift:</strong> <span data-field="shift" contenteditable class="editable" onblur="updateField('${id}','shift',this.innerText)">${p.shift||''}</span></p>
-             <p class="card-field"><strong>Bed:</strong> <span data-field="bed" contenteditable class="editable" onblur="updateField('${id}','bed',this.innerText)">${p.bed||''}</span></p>
-             <p class="card-field"><strong onclick="toggleAgeMode('${id}')">Age:</strong> <span style="display:inline-flex; gap:5px; align-items:baseline;"><span data-field="age" id="age-disp-${id}" contenteditable="${!p.isAutoAge}" onblur="updateField('${id}','age',this.innerText)">${age}</span><span id="cga-label-${id}">${getLiveCGA(p)}</span></span></p>
+             <p class="card-field"><strong style="cursor:pointer;" title="Click to copy NID" onclick="copyFromLabel('val-nid-${id}', this, 'NID:')">NID:</strong> <span id="val-nid-${id}" data-field="nid" ${ceAttr} class="${ceClass}" onblur="updateField('${id}','nid',this.innerText)">${safe(p.nid)}</span></p>
+             <p class="card-field"><strong>Bed:</strong> <span data-field="bed" ${ceAttr} class="${ceClass}" onblur="updateField('${id}','bed',this.innerText)">${safe(p.bed)}</span></p>
+             <p class="card-field"><strong>DOA:</strong> <span style="display:inline-flex; gap:5px; align-items:baseline;"><span data-field="doa" ${ceAttr} class="${ceClass}" onblur="updateField('${id}','doa',this.innerText)">${safe(doaDisplay)}</span> <span>(${escapeHtml(days)})</span></span></p>
+             <p class="card-field"><strong>Shift:</strong> <span data-field="shift" ${ceAttr} class="${ceClass}" onblur="updateField('${id}','shift',this.innerText)">${safe(p.shift)}</span></p>
+             <p class="card-field"><strong class="${isReadonly?'':'age-label-clickable'}" ${isReadonly?'':'onclick="toggleAgeMode(\''+id+'\')"'} title="${isReadonly?'':'Edit age mode'}">Age:</strong> <span style="display:inline-flex; gap:5px; align-items:baseline;"><span data-field="age" id="age-disp-${id}" class="${ceClass}" contenteditable="${!p.isAutoAge && !isReadonly}" onblur="updateField('${id}','age',this.innerText)">${safe(age)}</span><span id="cga-label-${id}">${escapeHtml(getLiveCGA(p))}</span></span></p>
  
-              <div class="age-toggle" id="age-toggle-${id}">
-                 <label><input type="radio" name="ageMode-${id}" value="manual" ${!p.isAutoAge?'checked':''} onchange="toggleAutoInputs('${id}')"> Man</label>
-                 <label><input type="radio" name="ageMode-${id}" value="auto" ${p.isAutoAge?'checked':''} onchange="toggleAutoInputs('${id}')"> Auto</label>
-                 <div class="auto-age-inputs" id="auto-age-${id}" style="display:${p.isAutoAge?'flex':'none'}">
-                    <input type="date" id="dob-${id}" value="${p.dob||''}" onblur="saveAgeMode('${id}')"><input type="time" id="dot-${id}" value="${p.dot||''}" onblur="saveAgeMode('${id}')">
-                 </div>
-                 <div style="margin-top:6px; padding-top:6px; border-top:1px dashed #ccc;">
-                    <label style="font-weight:600; display:block; margin-bottom:4px;">GA (Gestational Age)</label>
-                    <div style="display:flex; gap:6px; align-items:center;">
-                       <input type="number" id="ga-weeks-${id}" placeholder="Weeks" min="0" max="50" value="${p.gaWeeks||''}" style="padding:4px; width:60px;" onblur="saveGAData('${id}')">
-                       <span>weeks</span>
-                       <input type="number" id="ga-days-${id}" placeholder="Days" min="0" max="6" value="${p.gaDays||''}" style="padding:4px; width:50px;" onblur="saveGAData('${id}')">
-                       <span>days</span>
-                    </div>
-                 </div>
-              </div>
+             <div class="age-toggle" id="age-toggle-${id}">
+                <label><input type="radio" name="ageMode-${id}" value="manual" ${!p.isAutoAge?'checked':''} ${inputDisabled} onchange="toggleAutoInputs('${id}')"> Manual</label>
+                <label><input type="radio" name="ageMode-${id}" value="auto" ${p.isAutoAge?'checked':''} ${inputDisabled} onchange="toggleAutoInputs('${id}')"> Auto</label>
+                <div class="auto-age-inputs" id="auto-age-${id}" style="display:${p.isAutoAge?'flex':'none'}">
+                   <input type="date" id="dob-${id}" ${inputDisabled} value="${escapeAttr(p.dob || '')}" onblur="saveAgeMode('${id}')"><input type="time" id="dot-${id}" ${inputDisabled} value="${escapeAttr(p.dot || '')}" onblur="saveAgeMode('${id}')">
+                </div>
+                <div style="margin-top:6px; padding-top:6px; border-top:1px dashed #ccc;">
+                   <label style="font-weight:600; display:block; margin-bottom:4px;">GA (Gestational Age)</label>
+                   <div style="display:flex; gap:6px; align-items:center;">
+                      <input type="number" id="ga-weeks-${id}" ${inputDisabled} placeholder="Weeks" min="0" max="50" value="${escapeAttr(p.gaWeeks || '')}" style="padding:4px; width:72px;" onblur="saveGAData('${id}')">
+                      <input type="number" id="ga-days-${id}" ${inputDisabled} placeholder="Days" min="0" max="6" value="${escapeAttr(p.gaDays || '')}" style="padding:4px; width:58px;" onblur="saveGAData('${id}')">
+                   </div>
+                </div>
+             </div>
               
-             <p class="card-field"><strong>Sex:</strong> <span data-field="sex" contenteditable class="editable" onblur="updateField('${id}','sex',this.innerText)">${p.sex||''}</span></p>
+             <p class="card-field"><strong>Sex:</strong> <span data-field="sex" ${ceAttr} class="${ceClass}" onblur="updateField('${id}','sex',this.innerText)">${safe(p.sex)}</span></p>
  
-              <p class="card-field">
-                  <strong style="cursor:pointer;" onclick="toggleTWT('${id}')" title="Update Today's Weight">Weight:</strong> 
-                  <span style="display:inline-flex; gap:5px; align-items:baseline;"><span data-field="weight" contenteditable class="editable" onblur="updateField('${id}','weight',this.innerText)">${p.weight||''}</span><span id="twt-disp-${id}">${getLiveTWTDisplay(p)}</span></span>
-              </p>
-              <div class="age-toggle" id="twt-toggle-${id}" style="display:none; margin-top:4px;">
-                  <label style="font-weight:600; display:block; margin-bottom:4px;">Today's Weight (TWT)</label>
-                  <div style="display:flex; gap:6px; align-items:center;">
-                      <input type="number" step="0.01" id="twt-input-${id}" placeholder="Kg" value="${p.twt||''}" style="padding:4px; width:80px;" onblur="saveTWT('${id}')">
-                      <span>kg</span>
-                  </div>
-              </div>
+             <p class="card-field">
+                 <strong style="cursor:pointer;" ${isReadonly?'':'onclick="toggleTWT(\''+id+'\')"' } title="Update Today's Weight">Wt:</strong> 
+                 <span style="display:inline-flex; gap:5px; align-items:baseline;"><span data-field="weight" ${ceAttr} class="${ceClass}" onblur="updateField('${id}','weight',this.innerText)">${safe(p.weight)}</span><span id="twt-disp-${id}">${escapeHtml(getLiveTWTDisplay(p))}</span></span>
+             </p>
+             <div class="age-toggle" id="twt-toggle-${id}" style="display:none; margin-top:4px;">
+                 <label style="font-weight:600; display:block; margin-bottom:4px;">Today's Weight (TWT)</label>
+                 <div style="display:flex; gap:6px; align-items:center;">
+                     <input type="number" step="0.01" id="twt-input-${id}" ${inputDisabled} placeholder="Kg" value="${escapeAttr(p.twt || '')}" style="padding:4px; width:80px;" onblur="saveTWT('${id}')">
+                     <span>kg</span>
+                 </div>
+             </div>
  
-              <p class="card-field block-field"><strong>Diagnosis:</strong> <span data-field="diagnosis" contenteditable class="editable" onblur="updateField('${id}','diagnosis',this.innerText)">${p.diagnosis||''}</span></p>
-              <p class="card-field block-field"><strong>Medications:</strong> <span data-field="medications" contenteditable class="editable" onblur="updateField('${id}','medications',this.innerText)">${p.medications||''}</span></p>
-              <p class="card-field block-field"><strong>Issues:</strong> <span data-field="issues" contenteditable class="editable" onblur="updateField('${id}','issues',this.innerText)">${p.issues||''}</span></p>
+             <p class="card-field block-field"><strong>Diagnosis:</strong> <span data-field="diagnosis" ${ceAttr} class="${ceClass}" onblur="updateField('${id}','diagnosis',this.innerText)">${safe(p.diagnosis)}</span></p>
+             <p class="card-field block-field"><strong>Medications:</strong> <span data-field="medications" ${ceAttr} class="${ceClass}" onblur="updateField('${id}','medications',this.innerText)">${safe(p.medications)}</span></p>
+             <p class="card-field block-field"><strong>Issues:</strong> <span data-field="issues" ${ceAttr} class="${ceClass}" onblur="updateField('${id}','issues',this.innerText)">${safe(p.issues)}</span></p>
              
              <p><strong class="hopi-toggle" id="hopi-toggle-btn-${id}" onclick="toggleHopi('${id}')">HOPI:</strong></p>
-             <div class="hopi-content" id="hopi-content-${id}">
-                <span data-field="hopi" contenteditable class="editable" onblur="updateField('${id}','hopi',this.innerText)">${renderHopi(p.hopi||'')}</span>
-             </div>
+             <div class="hopi-content" id="hopi-content-${id}"></div>
              
              <p style="display:flex; justify-content:space-between; align-items:center;">
                 <strong class="hopi-toggle" id="plan-toggle-btn-${id}" onclick="togglePlanHist('${id}')">Plan History:</strong>
                 <span class="edit-history-link" id="card-edit-link-${id}" style="display:none;" onclick="toggleEditHistory('${id}', 'card')">Edit</span>
              </p>
-             <div class="hopi-content plan-history" id="plan-hist-${id}">
-                ${formatLogsToHtml(p.logs || '', id, false, true)}
-             </div>
-
+             <div class="hopi-content plan-history" id="plan-hist-${id}"></div>
+ 
              <div class="recent-logs-container" id="recent-logs-${id}">
-                ${formatLogsToHtml(p.logs || '', id, true, false)}
+                ${formatLogsToHtml(getRecentLogsForDisplay(p), id, true, false)}
              </div>
-
-             <p style="display: flex; align-items: center; gap: 12px; margin-top: 7.6px; margin-bottom: 4px;">
-<p style="display:flex; align-items:center; gap:12px; margin-bottom:6px;">
-    <strong class="current-plan-label">Current plan:</strong>
-
-    <span class="edit-history-link"
-          style="cursor:pointer; text-decoration:underline; font-size:12px;"
-          onclick="handleRoundNoteClick('${id}')">
-          Round note
-    </span>
-
-    <span class="edit-history-link"
-          style="cursor:pointer; text-decoration:underline; color:#28a745; font-size:12px;"
-          onclick="generatePrintOnly('${id}')">
-          Print
-    </span>
-</p>
-
-             <p><span contenteditable class="editable" id="new-plan-${id}" oninput="saveDraftPlan('${id}', this.innerText); checkLogInput('${id}');">${p.currentPlanDraft || ''}</span></p>
-             
-             <button class="log-btn" id="btn-log-${id}" ${(p.currentPlanDraft && p.currentPlanDraft.trim().length > 0) ? '' : 'disabled'} onclick="logPlan('${id}')">Log</button>
-             
-             <p style="display: flex; align-items: center; gap: 20px;">
-                 <span><strong>Ward:</strong> <select onchange="changeWard('${id}',this.value)">${["PW","GW","SW","PVT","ICU","NICU","ER","Discharge"].map(w=>`<option value="${w}" ${w===p.ward?'selected':''}>${w}</option>`).join('')}</select></span>
-                 <span class="new-checkbox" style="margin-top: 0;"><label><input type="checkbox" ${p.isNew?'checked':''} onchange="toggleNew('${id}')"> New</label></span>
-             </p>
+ 
+             <div class="current-plan-box">
+                <p style="display:flex; align-items:center; gap:12px; margin-bottom:6px;">
+                    <strong class="current-plan-label">Current plan:</strong>
+                </p>
+ 
+                ${logBtnContainer}
+             </div>
              
              <p style="margin-top:10px;"><strong>Notes:</strong></p>
-             <p><span data-field="cardNotes" contenteditable class="editable" style="display:block; width:100%; min-height:20px; white-space:pre-wrap;" onblur="updateField('${id}','cardNotes',this.innerText)">${p.cardNotes || ''}</span></p>
+             <p><span data-field="cardNotes" ${ceAttr} class="${ceClass}" style="display:block; width:100%; min-height:20px; white-space:pre-wrap;" onblur="updateField('${id}','cardNotes',this.innerText)">${safe(p.cardNotes)}</span></p>
         `;
         return c;
     }
 
-    let draftTimeout;
+    const draftTimeouts = {};
     function saveDraftPlan(id, text) {
-        clearTimeout(draftTimeout);
-        draftTimeout = setTimeout(() => {
+        clearTimeout(draftTimeouts[id]);
+        delete draftTimeouts[id];
+        draftTimeouts[id] = setTimeout(() => {
             db.collection('patients').doc(id).update({ currentPlanDraft: text });
         }, 800);
     }
@@ -2480,10 +3175,10 @@ async function generateDcDocx() {
 
   function renderHopi(rawText) {
       if (!rawText) return '';
-      let text = rawText;
+      let text = escapeHtml(rawText);
       
       // Strip any existing strong tags first to prevent duplicate nesting
-      text = text.replace(/<\/?strong>/g, '');
+      text = text.replace(/<\/?strong>|&lt;\/?strong&gt;/g, '');
       
       // Format any YYYY-MM-DD[T/ ]HH:MM dates to DD-MM-YYYY, HH:MM Hrs
       text = text.replace(/(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}:\d{2})/g, "$3-$2-$1, $4 Hrs");
@@ -2496,11 +3191,11 @@ async function generateDcDocx() {
       for (let i = 0; i < lines.length; i++) {
           let line = lines[i];
           
-          if (line.includes("MOTHER'S DETAILS")) {
+          if (line.includes("MOTHER'S DETAILS") || line.includes("MOTHER&#39;S DETAILS")) {
               inSummary = false;
               inBabyDetails = false;
           }
-          if (line.includes("BABY'S DETAILS")) {
+          if (line.includes("BABY'S DETAILS") || line.includes("BABY&#39;S DETAILS")) {
               inSummary = false;
               inBabyDetails = true;
           }
@@ -2572,7 +3267,8 @@ async function generateDcDocx() {
                 let val = p[f] || '';
                 if (f === 'age' && p.isAutoAge && p.dob && p.dot) val = calculateNeonatalAge(p.dob, p.dot).display;
                 if (f === 'doa') {
-                    if(el.innerText !== val) el.innerText = val;
+                    const displayVal = formatDateForDisplay(val);
+                    if(el.innerText !== displayVal) el.innerText = displayVal;
                     if(el.nextElementSibling) el.nextElementSibling.innerText = `(${calculateDaysAdmitted(val)})`;
                 } else {
                     if (f === 'hopi') {
@@ -2595,18 +3291,27 @@ async function generateDcDocx() {
             }
         }
 
+        const badgeNew = c.querySelector('.new-badge');
+        if (badgeNew) {
+            if (p.isNew) {
+                badgeNew.classList.add('new-active');
+            } else {
+                badgeNew.classList.remove('new-active');
+            }
+        }
+
         const sel = c.querySelector('select');
         if (sel && document.activeElement !== sel && sel.value !== p.ward) sel.value = p.ward;
 
         const hist = c.querySelector(`#plan-hist-${p.docId}`);
-        if (hist && !hist.classList.contains('editing-mode')) {
+        if (hist && hist.dataset.loaded === 'true' && !hist.classList.contains('editing-mode')) {
             const newHTML = formatLogsToHtml(p.logs || '', p.docId, false, true);
             if (hist.innerHTML !== newHTML) hist.innerHTML = newHTML;
         }
 
         const recent = c.querySelector(`#recent-logs-${p.docId}`);
         if(recent) {
-            const newRecent = formatLogsToHtml(p.logs || '', p.docId, true, false);
+            const newRecent = formatLogsToHtml(getRecentLogsForDisplay(p), p.docId, true, false);
             if(recent.innerHTML !== newRecent) recent.innerHTML = newRecent;
         }
 
@@ -2625,8 +3330,8 @@ if (cgaLabel) {
 // Update TWT label & input
         const twtDisp = c.querySelector(`#twt-disp-${p.docId}`);
         if (twtDisp) {
-            const twtHtml = getLiveTWTDisplay(p);
-            if (twtDisp.innerHTML !== twtHtml) twtDisp.innerHTML = twtHtml;
+            const twtText = getLiveTWTDisplay(p);
+            if (twtDisp.innerText !== twtText) twtDisp.innerText = twtText;
         }
         
         const twtInput = document.getElementById(`twt-input-${p.docId}`);
@@ -2645,11 +3350,30 @@ if (cgaLabel) {
         }
     }
 
-    function updateField(id,f,v) { db.collection('patients').doc(id).update({[f]:v}); }
+    function updateField(id,f,v) { 
+        if (window.currentUserRole && window.currentUserRole.startsWith('readonly')) return;
+        db.collection('patients').doc(id).update({[f]:v}); 
+    }
     
     function toggleHopi(id) { 
         document.getElementById(`hopi-content-${id}`).classList.toggle('expanded');
         document.getElementById(`hopi-toggle-btn-${id}`).classList.toggle('expanded');
+        renderHopiOnDemand(id);
+    }
+
+    function renderHopiOnDemand(id) {
+        const container = document.getElementById(`hopi-content-${id}`);
+        if (!container || container.dataset.loaded === 'true') return;
+        
+        const p = localPatients[id];
+        if (!p) return;
+        
+        const isReadonly = !!(window.currentUserRole && window.currentUserRole.startsWith('readonly'));
+        const ceAttr = isReadonly ? '' : 'contenteditable="true"';
+        const ceClass = isReadonly ? 'hopi-body' : 'editable hopi-body';
+        
+        container.innerHTML = `<span data-field="hopi" ${ceAttr} class="${ceClass}" onblur="updateField('${id}','hopi',this.innerText)">${renderHopi(p.hopi||'')}</span>`;
+        container.dataset.loaded = 'true';
     }
     
     function togglePlanHist(id) { 
@@ -2657,16 +3381,50 @@ if (cgaLabel) {
         document.getElementById(`plan-toggle-btn-${id}`).classList.toggle('expanded');
         
         const editLink = document.getElementById(`card-edit-link-${id}`);
-        if(editLink) editLink.style.display = isExpanded ? 'block' : 'none';
+        if(editLink) {
+            const isReadonly = !!(window.currentUserRole && window.currentUserRole.startsWith('readonly'));
+            editLink.style.display = (isExpanded && !isReadonly) ? 'block' : 'none';
+        }
         
         const recentLogs = document.getElementById(`recent-logs-${id}`);
         if(recentLogs) recentLogs.style.display = isExpanded ? 'none' : 'block';
+        
+        if (isExpanded) {
+            loadFullPlanHistoryOnDemand(id);
+        }
         
         if(!isExpanded) {
             const listEl = document.getElementById(`full-list-${id}`);
             if(listEl && listEl.classList.contains('editing-mode')) {
                 toggleEditHistory(id, 'card');
             }
+        }
+    }
+
+    async function loadFullPlanHistoryOnDemand(id, containerElId = null, forceReload = false) {
+        const targetContainerId = containerElId || `plan-hist-${id}`;
+        const container = document.getElementById(targetContainerId);
+        if (!container) return;
+        
+        if (!forceReload && container.dataset.loaded === 'true') return;
+        
+        try {
+            const p = localPatients[id];
+            if (!p) return;
+            
+            container.innerHTML = formatLogsToHtml(p.logs || '', id, false, true, historySortOrder);
+            container.dataset.loaded = 'true';
+
+            if (!Array.isArray(p.recentLogs) || p.recentLogs.length === 0) {
+                const recentLogs = getRecentLogsFromLegacy(p.logs || '');
+                if (recentLogs.length > 0) {
+                    p.recentLogs = recentLogs;
+                    db.collection('patients').doc(id).update({ recentLogs }).catch(e => console.warn("Recent logs cache update failed:", e));
+                }
+            }
+        } catch (e) {
+            console.warn("Failed to load plan history:", e);
+            container.innerHTML = '<div style="font-size:12px; color:red; padding-left:5px;">Failed to load history.</div>';
         }
     }
     
@@ -2706,10 +3464,36 @@ if (cgaLabel) {
             if (localPatients[id]) {
                 localPatients[id].twt = twtVal;
                 const disp = document.getElementById(`twt-disp-${id}`);
-                if (disp) disp.innerHTML = getLiveTWTDisplay(localPatients[id]);
+                if (disp) disp.innerText = getLiveTWTDisplay(localPatients[id]);
             }
         });
     }
+    function closeCardActionMenus() {
+        document.querySelectorAll('.card-action-menu.show').forEach(menu => menu.classList.remove('show'));
+    }
+
+    function toggleCardActionMenu(id, event) {
+        if (event) event.stopPropagation();
+        const menu = document.getElementById(`card-action-menu-${id}`);
+        if (!menu) return;
+        const isOpen = menu.classList.contains('show');
+        closeCardActionMenus();
+        if (!isOpen) menu.classList.add('show');
+    }
+
+    function selectCardActionWard(id, w, event) {
+        if (event) event.stopPropagation();
+        closeCardActionMenus();
+        changeWard(id, w);
+    }
+
+    function confirmDeletePatient(id, event) {
+        if (event) event.stopPropagation();
+        pendingActionPatientId = id;
+        closeCardActionMenus();
+        handleDeleteAction();
+    }
+
     function changeWard(id,w) { const u={ward:w}; if(w==='Discharge') u.dischargeTimestamp=Date.now(); db.collection('patients').doc(id).update(u); }
     function toggleNew(id) { db.collection('patients').doc(id).get().then(d=>db.collection('patients').doc(id).update({isNew:!d.data().isNew})); }
     
@@ -2735,7 +3519,7 @@ if (cgaLabel) {
        pendingActionPatientId = null;
     }
 
-    function handleDeleteAction() {
+    async function handleDeleteAction() {
        if(!pendingActionPatientId) return;
        closePatientActionModal();
 
@@ -2743,10 +3527,11 @@ if (cgaLabel) {
          const id = pendingActionPatientId;
          pendingActionPatientId = null;
 
-         db.collection('patients').doc(id).get().then(d=>{
+         db.collection('patients').doc(id).get().then(async d=>{
              if(d.exists) {
                const i=d.data().images||[];
-               const ps=i.map(x=>(x.url&&x.url.includes('firebasestorage'))?storage.refFromURL(x.url).delete().catch(e=>console.warn(e)):Promise.resolve());
+               const store = await getStorage();
+               const ps=i.map(x=>(x.url&&x.url.includes('firebasestorage'))?store.refFromURL(x.url).delete().catch(e=>console.warn(e)):Promise.resolve());
                Promise.all(ps).finally(()=>db.collection('patients').doc(id).delete());
              } else {
                db.collection('patients').doc(id).delete();
@@ -2763,20 +3548,42 @@ if (cgaLabel) {
         const content = inputEl.innerText.trim();
         if(!content) return;
         
+        clearTimeout(draftTimeouts[id]);
+        delete draftTimeouts[id];
         inputEl.innerText = '';
         btn.disabled = true;
 
         const p = localPatients[id];
-        const ts = formatTimestamp(Date.now());
+        const nowMs = Date.now();
+        const ts = formatTimestamp(nowMs);
         const days = calculateDaysAdmitted(p.doa);
-        const newEntry = `• ${ts} (${days})\n ${content}\n\n`;
-        const updatedLogs = (p.logs || '') + newEntry;
+        const username = localStorage.getItem('currentUsername');
+        const displayUser = username ? getDisplayUsername(username) : '';
+        const userSuffix = displayUser ? ` - ${displayUser}` : '';
+        
+        // 1. Build log entry details
+        const logDateText = `${ts} (${days})${userSuffix}`;
+        
+        const legacyEntry = `• ${logDateText}\n ${content}\n\n`;
+        const updatedLogs = (p.logs || '') + legacyEntry;
+        const recent = getRecentLogsFromLegacy(updatedLogs);
 
         db.collection('patients').doc(id).update({
+            recentLogs: recent,
             logs: updatedLogs,
             plan: content, 
             lastLoggedPlan: content,
             currentPlanDraft: '' 
+        }).then(() => {
+            p.recentLogs = recent;
+            p.logs = updatedLogs;
+            p.plan = content;
+            p.lastLoggedPlan = content;
+            p.currentPlanDraft = '';
+            
+            // Force cards HTML update on dashboard
+            updateCardLogsUI(id);
+            btn.disabled = true;
         }).catch(e => {
             console.error("Log failed", e);
             inputEl.innerText = content;
@@ -2785,43 +3592,22 @@ if (cgaLabel) {
         });
     }
 
-    function toggleForm() { 
-        const f=document.getElementById('formSection'); 
-        f.style.display=f.style.display==='block'?'none':'block'; 
-        if(f.style.display === 'block') {
-            document.getElementById('doa').value = getLocalISODate();
-            document.getElementById('shift').value = getCurrentShift();
+    function updateCardLogsUI(id) {
+        const p = localPatients[id];
+        if (!p) return;
+        
+        const planHistEl = document.getElementById(`plan-hist-${id}`);
+        if (planHistEl && planHistEl.dataset.loaded === 'true') {
+            planHistEl.dataset.loaded = 'false';
+            loadFullPlanHistoryOnDemand(id);
+        }
+        
+        const recentLogsEl = document.getElementById(`recent-logs-${id}`);
+        if (recentLogsEl) {
+            recentLogsEl.innerHTML = formatLogsToHtml(getRecentLogsForDisplay(p), id, true, false);
         }
     }
-    function toggleAutoInputsForm() { 
-        const el = document.getElementById('form-radio-auto');
-        const a = el ? el.checked : false;
-        document.getElementById('form-auto-age-inputs').style.display=a?'flex':'none'; 
-    }
-    function addPatient() {
-       const autoRadio = document.getElementById('form-radio-auto');
-       const a = autoRadio ? autoRadio.checked : false;
-       const dob=document.getElementById('dob').value, dot=document.getElementById('dot').value;
-       let age=document.getElementById('age').value; if(a&&dob&&dot) age=calculateNeonatalAge(dob,dot).display;
 
-       const initialPlan = document.getElementById('plan').value;
-       let initialLogs = `• ${formatTimestamp(Date.now())}\n Admission Record Created.\n\n`;
-       if(initialPlan) {
-           initialLogs += `• ${formatTimestamp(Date.now())}\n Admission Plan:\n${initialPlan}\n\n`;
-       }
-
-       db.collection('patients').add({
-         name:document.getElementById('name').value,
-         id:document.getElementById('hno').value,
-         nid:document.getElementById('nid').value,
-         doa:document.getElementById('doa').value,
-         age, dob:dob||'', dot:dot||'', isAutoAge:a, shift:document.getElementById('shift').value, bed:document.getElementById('bed').value,
-         sex:document.getElementById('sex').value, weight:document.getElementById('weight').value, diagnosis:document.getElementById('diagnosis').value,
-         medications:document.getElementById('medications').value, issues:document.getElementById('issues').value, hopi:document.getElementById('hopi').value,
-         ward:document.getElementById('ward').value, plan:initialPlan, isNew:document.getElementById('isNew').checked,
-         timestamp:Date.now(), logs: initialLogs, lastLoggedPlan: initialPlan, labs:{dates:[],tests:{}}, images:[], cardNotes: ''
-       }).then(()=>document.getElementById('formSection').style.display='none');
-    }
     function toggleDarkMode() {
         const h = document.documentElement;
         const current = h.getAttribute('data-theme') || 'light';
@@ -2835,6 +3621,20 @@ if (cgaLabel) {
         }
         h.setAttribute('data-theme', next);
         localStorage.setItem('theme', next);
+        
+        const currentUsername = localStorage.getItem('currentUsername');
+        if (currentUsername) {
+            localStorage.setItem('theme_' + currentUsername.toLowerCase(), next);
+        }
+        
+        // Save to Firestore online for multi-device sync (exclude read-only shared terminal accounts)
+        const docId = localStorage.getItem('currentUserDocId');
+        const role = localStorage.getItem('currentUserRole');
+        const isReadonly = role === 'readonly' || role === 'readonly-neonates';
+        if (docId && !isReadonly && !isLocalOnlyThemeAccount(currentUsername)) {
+            db.collection('users').doc(docId).update({ theme: next })
+              .catch(err => console.warn("Failed to save theme online:", err));
+        }
     }
 
     // --- DETAIL MODAL ---
@@ -2842,6 +3642,31 @@ if (cgaLabel) {
     currentPatientId=id; const p=localPatients[id]; if(!p)return;
     document.getElementById('detailModal').classList.add('active'); 
     document.getElementById('modalTitle').innerText=`${p.name} - Details`;
+
+    const isReadonly = !!(window.currentUserRole && window.currentUserRole.startsWith('readonly'));
+    const reprintBtn = document.querySelector("#detailModal button[onclick='openAdmissionForPatient()']");
+    const dischargeBtn = document.querySelector("#detailModal button[onclick='dischargeFromModal()']");
+    if(reprintBtn) reprintBtn.style.display = isReadonly ? 'none' : 'inline-block';
+    if(dischargeBtn) dischargeBtn.style.display = isReadonly ? 'none' : 'inline-block';
+
+    document.querySelectorAll('#detailModal .sleek-input').forEach(el => {
+        el.setAttribute('contenteditable', isReadonly ? 'false' : 'true');
+        if (isReadonly) {
+            el.classList.remove('editable');
+        } else {
+            el.classList.add('editable');
+        }
+    });
+
+    const uploadContainer = document.querySelector('#tab-imaging > div');
+    if (uploadContainer) {
+        uploadContainer.style.display = isReadonly ? 'none' : 'block';
+    }
+
+    const editHistoryLink = document.getElementById('modal-edit-link');
+    if (editHistoryLink) {
+        editHistoryLink.style.display = isReadonly ? 'none' : 'inline-block';
+    }
     
     // Standard fields (Removed 'age' from loop to handle it dynamically)
     ['name','id','ward','bed','sex','weight','diagnosis','medications','issues'].forEach(f=>{ 
@@ -2906,7 +3731,6 @@ function refreshModalIfOpen() {
     if(document.getElementById('tab-history').classList.contains('active')) renderHistory();
 }
     function closeModal() { document.getElementById('detailModal').classList.remove('active'); currentPatientId=null; }
-    window.onclick = function(e) { if(e.target==document.getElementById('detailModal'))closeModal(); if(e.target==document.getElementById('admissionModal'))closeAdmissionModal(); if(e.target==document.getElementById('lightbox'))closeLightbox(); if(e.target==document.getElementById('patientActionModal'))closePatientActionModal(); }
     async function switchTab(id) {
        document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active')); document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
        const btn=Array.from(document.querySelectorAll('.tab-btn')).find(b=>b.getAttribute('onclick').includes(id)); if(btn)btn.classList.add('active');
@@ -2917,7 +3741,7 @@ function refreshModalIfOpen() {
        }
     }
     function updateFromDetail(f,v) {
-        if(!currentPatientId) return;
+        if(!currentPatientId || (window.currentUserRole && window.currentUserRole.startsWith('readonly'))) return;
 
         // Special handling for HOPI - strip admission plan before saving
         if(f === 'hopi') {
@@ -2929,7 +3753,7 @@ function refreshModalIfOpen() {
     }
     
     function updateIdFromDetail() {
-        if(!currentPatientId) return;
+        if(!currentPatientId || (window.currentUserRole && window.currentUserRole.startsWith('readonly'))) return;
         const h = document.getElementById('det-hosp').innerText.trim();
         const n = document.getElementById('det-nid').innerText.trim();
         db.collection('patients').doc(currentPatientId).update({id: h, nid: n});
@@ -2979,14 +3803,14 @@ function printReport(t, wl) {
     const w = window.open('', '_blank');
     if (!w) { alert("⚠️ POPUP BLOCKED\nPlease allow popups for this site."); return; }
     
-    w.document.write(`<pre style="font-family:monospace;white-space:pre-wrap;">${txt}</pre>`);
+    w.document.write(`<pre style="font-family:monospace;white-space:pre-wrap;">${escapeHtml(txt)}</pre>`);
     w.document.close();
     w.print();
 }
 
-function printAll() { printReport('ALL', ["PW", "GW", "SW", "PVT", "ICU", "NICU", "ER"]); }
+function printAll() { printReport('ALL', ["ER", "PW", "GW", "MW", "SW", "PVT", "ICU", "NICU"]); }
 function printNICU() { printReport('NICU', ["NICU"]); }
-function printWard() { printReport('WARD', ["PW", "GW", "SW", "PVT", "ICU"]); }
+function printWard() { printReport('WARD', ["PW", "GW", "MW", "SW", "PVT", "ICU"]); }
 
 // 3. Print New (Detailed Format)
 function printNew() {
@@ -3005,7 +3829,7 @@ function printNew() {
         grouped[p.ward].push(p);
     });
 
-    const wardOrder = ["NICU", "ICU", "PW", "GW", "SW", "PVT", "ER"];
+    const wardOrder = ["ER", "PW", "GW", "MW", "SW", "PVT", "ICU", "NICU"];
     
     wardOrder.forEach(ward => {
         if (grouped[ward]) {
@@ -3044,7 +3868,7 @@ function printNew() {
         <html>
             <head><title>New Admissions Report</title></head>
             <body>
-                <pre style="font-family:monospace; white-space:pre-wrap; font-size:14px;">${txt}</pre>
+                <pre style="font-family:monospace; white-space:pre-wrap; font-size:14px;">${escapeHtml(txt)}</pre>
                 <script>window.onload = function() { window.print(); }<\/script>
             </body>
         </html>`
@@ -3103,9 +3927,9 @@ function printPatientDetails() {
 
     w.document.write(`
         <html>
-            <head><title>${getTxt('det-name')} - Details</title></head>
+            <head><title>${escapeHtml(getTxt('det-name'))} - Details</title></head>
             <body>
-                <pre style="font-family:monospace; white-space:pre-wrap; font-size:14px;">${txt}</pre>
+                <pre style="font-family:monospace; white-space:pre-wrap; font-size:14px;">${escapeHtml(txt)}</pre>
                 <script>window.onload = function() { window.print(); }<\/script>
             </body>
         </html>`
@@ -3154,7 +3978,7 @@ function printLabs() {
 
     // Add Date Headers
     labs.dates.forEach(date => {
-        txt += `<th>${date}</th>`;
+        txt += `<th>${escapeHtml(date)}</th>`;
     });
     txt += `</tr></thead><tbody>`;
 
@@ -3164,9 +3988,9 @@ function printLabs() {
         const hasValues = row.vals.some(v => v.trim() !== '' && v.trim() !== '-');
         if (!hasValues) return; 
 
-        txt += `<tr><td>${row.name}</td>`;
+        txt += `<tr><td>${escapeHtml(row.name)}</td>`;
         row.vals.forEach(val => {
-            txt += `<td>${val}</td>`;
+            txt += `<td>${escapeHtml(val)}</td>`;
         });
         txt += `</tr>`;
     });
@@ -3239,28 +4063,41 @@ function renderLabMatrix() {
         const t = document.getElementById('labMatrix'); 
         t.innerHTML = '';
 
+        const isReadonly = !!(window.currentUserRole && window.currentUserRole.startsWith('readonly'));
+
         // --- 1. Sleek Header (with Delete Column) ---
         const thead = document.createElement('thead');
         const tr = document.createElement('tr');
         
         // Corner Header
-        let h = `<th style="width:45px; text-align:center; font-size:11px; color:#999;">ACTIONS</th>
-                 <th style="min-width:60px;"></th>`; 
+        let h = '';
+        if (!isReadonly) {
+            h += `<th style="width:45px; text-align:center; font-size:11px; color:#999;">ACTIONS</th>`;
+        }
+        h += `<th style="min-width:60px;"></th>`; 
         
         // Date Headers
         labs.dates.forEach((d, i) => {
-            h += `
-                <th>
-                    <div class="col-header-wrapper">
-                        <input type="text" value="${d}" onblur="upLabDate(${i},this.value)" 
-                               style="text-align:center; font-weight:bold; border-bottom:2px solid var(--primary); padding:4px;">
-                        <button class="btn-del-col" onclick="delLabCol(${i})">Delete</button>
-                    </div>
-                </th>`;
+            if (isReadonly) {
+                h += `<th><div style="text-align:center; font-weight:bold; padding:4px;">${escapeHtml(d)}</div></th>`;
+            } else {
+                h += `
+                    <th>
+                        <div class="col-header-wrapper">
+                            <input type="text" value="${escapeAttr(d)}" onblur="upLabDate(${i},this.value)" 
+                                   style="text-align:center; font-weight:bold; border-bottom:2px solid var(--primary); padding:4px;">
+                            <button class="btn-del-col" onclick="delLabCol(${i})">Delete</button>
+                        </div>
+                    </th>`;
+            }
         });
         
         // Add Date Button
-        h += `<th style="vertical-align:top;"><button class="btn-sm" style="font-size:10px; padding:2px 6px;" onclick="addLabCol()">+ Date</button></th>`;
+        if (!isReadonly) {
+            h += `<th style="vertical-align:top;"><button class="btn-sm" style="font-size:10px; padding:2px 6px;" onclick="addLabCol()">+ Date</button></th>`;
+        } else {
+            h += `<th></th>`;
+        }
         
         tr.innerHTML = h; 
         thead.appendChild(tr); 
@@ -3273,22 +4110,34 @@ function renderLabMatrix() {
             const r = document.createElement('tr');
             
             // Icon Toolbar Cell
-            let controls = `
-                <td class="lab-action-cell">
-                    <div class="lab-toolbar">
-                        <button class="icon-btn btn-up" onclick="moveLabRow(${rIndex}, -1)" title="Move Up">▲</button>
-                        <button class="icon-btn btn-dn" onclick="moveLabRow(${rIndex}, 1)" title="Move Down">▼</button>
-                        <button class="icon-btn btn-add-row" onclick="insertLabRow(${rIndex})" title="Insert Row Below">✚</button>
-                        <button class="icon-btn btn-del-row" onclick="delLabRow(${rIndex})" title="Delete Row">✕</button>
-                    </div>
-                </td>
-            `;
+            let controls = '';
+            if (!isReadonly) {
+                controls = `
+                    <td class="lab-action-cell">
+                        <div class="lab-toolbar">
+                            <button class="icon-btn btn-up" onclick="moveLabRow(${rIndex}, -1)" title="Move Up">▲</button>
+                            <button class="icon-btn btn-dn" onclick="moveLabRow(${rIndex}, 1)" title="Move Down">▼</button>
+                            <button class="icon-btn btn-add-row" onclick="insertLabRow(${rIndex})" title="Insert Row Below">✚</button>
+                            <button class="icon-btn btn-del-row" onclick="delLabRow(${rIndex})" title="Delete Row">✕</button>
+                        </div>
+                    </td>
+                `;
+            }
             
-            let nameCell = `<td><input type="text" value="${row.name}" style="font-weight:600;" onblur="renLabRow(${rIndex},this.value)"></td>`;
+            let nameCell = '';
+            if (isReadonly) {
+                nameCell = `<td><span style="font-weight:600; padding:4px 8px; display:block; color:var(--text);">${escapeHtml(row.name)}</span></td>`;
+            } else {
+                nameCell = `<td><input type="text" value="${escapeAttr(row.name)}" style="font-weight:600;" onblur="renLabRow(${rIndex},this.value)"></td>`;
+            }
             
             let valCells = '';
             row.vals.forEach((v, cIndex) => { 
-                valCells += `<td><input type="text" value="${v}" style="text-align:center;" onblur="upLabVal(${rIndex},${cIndex},this.value)"></td>`; 
+                if (isReadonly) {
+                    valCells += `<td><span style="text-align:center; padding:4px 8px; display:block; color:var(--text);">${escapeHtml(v)}</span></td>`;
+                } else {
+                    valCells += `<td><input type="text" value="${escapeAttr(v)}" style="text-align:center;" onblur="upLabVal(${rIndex},${cIndex},this.value)"></td>`; 
+                }
             });
             
             r.innerHTML = controls + nameCell + valCells + `<td></td>`; 
@@ -3296,17 +4145,19 @@ function renderLabMatrix() {
         });
 
         // --- 3. Footer Controls ---
-        const addRow = document.createElement('tr');
-        addRow.innerHTML = `
-            <td colspan="2" style="padding: 10px 5px;">
-                <div style="display:flex; gap:8px;">
-                    <button class="btn-sm" onclick="addLabRow()">Add Row (Bottom)</button>
-                    <button class="btn-sm" style="background:#17a2b8;" onclick="loadStandardLabs()">Load Standard Panel</button>
-                </div>
-            </td>
-            <td colspan="${labs.dates.length + 1}"></td>
-        `;
-        tbody.appendChild(addRow);
+        if (!isReadonly) {
+            const addRow = document.createElement('tr');
+            addRow.innerHTML = `
+                <td colspan="2" style="padding: 10px 5px;">
+                    <div style="display:flex; gap:8px;">
+                        <button class="btn-sm" onclick="addLabRow()">Add Row (Bottom)</button>
+                        <button class="btn-sm" style="background:#17a2b8;" onclick="loadStandardLabs()">Load Standard Panel</button>
+                    </div>
+                </td>
+                <td colspan="${labs.dates.length + 1}"></td>
+            `;
+            tbody.appendChild(addRow);
+        }
         t.appendChild(tbody);
 
         renderChartArray(labs);
@@ -3459,7 +4310,19 @@ function renderLabMatrix() {
        const p=localPatients[currentPatientId], g=document.getElementById('img-grid'); g.innerHTML='';
        (p.images||[]).forEach((img,i)=>{
           const d=document.createElement('div'); d.className='img-card';
-          d.innerHTML=`<img src="${img.url}" onclick="openLightbox('${img.url}')"><div class="img-caption">${img.caption}</div><button class="img-delete" onclick="delImg(${i})">×</button>`;
+          const image = document.createElement('img');
+          image.src = img.url || '';
+          image.onclick = () => openLightbox(img.url || '');
+          const caption = document.createElement('div');
+          caption.className = 'img-caption';
+          caption.innerText = img.caption || '';
+          const btn = document.createElement('button');
+          btn.className = 'img-delete';
+          btn.innerText = '×';
+          btn.onclick = () => delImg(i);
+          d.appendChild(image);
+          d.appendChild(caption);
+          d.appendChild(btn);
           g.appendChild(d);
        });
     }
@@ -3484,8 +4347,9 @@ function renderLabMatrix() {
 
             btn.innerText="Uploading...";
 
+            const store = await getStorage();
             // Upload compressed file
-            const ref=storage.ref().child('images/'+currentPatientId+'/'+Date.now()+'_'+compressedFile.name);
+            const ref=store.ref().child('images/'+currentPatientId+'/'+Date.now()+'_'+compressedFile.name);
             const task=ref.put(compressedFile);
 
             task.on('state_changed',
@@ -3511,18 +4375,20 @@ function renderLabMatrix() {
             btn.innerText="Upload";
         }
     }
-    function delImg(i){
+    async function delImg(i){
         if(!confirm("Delete from storage?"))return;
         const p=localPatients[currentPatientId], img=p.images[i];
         let prom=Promise.resolve();
-        if(img.url&&img.url.includes('firebasestorage')) prom=storage.refFromURL(img.url).delete().catch(e=>console.warn(e));
+        if(img.url&&img.url.includes('firebasestorage')) {
+            const store = await getStorage();
+            prom=store.refFromURL(img.url).delete().catch(e=>console.warn(e));
+        }
         prom.finally(()=>{ const n=p.images.filter((_,x)=>x!==i); db.collection('patients').doc(currentPatientId).update({images:n}); });
     }
     function openLightbox(u){ document.getElementById('lightbox').style.display='flex'; document.getElementById('lightbox-img').src=u; }
     function closeLightbox(){ document.getElementById('lightbox').style.display='none'; }
     function renderHistory(){
-       const p=localPatients[currentPatientId];
-       document.getElementById('history-list').innerHTML = formatLogsToHtml(p.logs || '', currentPatientId, false, true, historySortOrder);
+       loadFullPlanHistoryOnDemand(currentPatientId, 'history-list', true);
     }
 
     function toggleHistorySort() {
@@ -3913,7 +4779,7 @@ function syncFromVisualToForm(fieldName, value) {
     function syncBirthWeight(val) { updateVisualField('weight', val); }
     function syncBirthDate(dateTimeVal) {
         if (!dateTimeVal) return; const [datePart, timePart] = dateTimeVal.split('T');
-        document.getElementById('nb-f-doa').value = datePart;
+        document.getElementById('nb-f-doa').value = formatDateForDisplay(datePart);
     }
     function syncBabyName() {
         const autoChecked = document.getElementById('nb-auto-name').checked;
@@ -4070,10 +4936,20 @@ ${val(nbValues['Text67'])}`;
                 const defaultOption = options.find(opt => opt.defaultSelected);
                 e.selectedIndex = defaultOption ? defaultOption.index : 0;
             });
-            document.getElementById('f-doa').value = getLocalISODate(); document.getElementById('nb-f-doa').value = getLocalISODate();
+            document.getElementById('f-doa').value = formatDateForDisplay(getLocalISODate()); document.getElementById('nb-f-doa').value = formatDateForDisplay(getLocalISODate());
             document.getElementById('f-shift').value = getCurrentShift(); document.getElementById('nb-f-shift').value = getCurrentShift();
             pdfValues = {}; nbValues = JSON.parse(JSON.stringify(MAP_NB_PDF)); currentPatientId = null; currentDraftId = null;
             const autoName = document.getElementById('nb-auto-name'); if(autoName) autoName.checked = true;
+            
+            // Check for autosave
+            const banner = document.getElementById('adm-autosave-banner');
+            if (localStorage.getItem('autosave_admission_draft')) {
+                banner.style.display = 'flex';
+            } else {
+                banner.style.display = 'none';
+            }
+        } else {
+            document.getElementById('adm-autosave-banner').style.display = 'none';
         }
         setMode('form');
         if(Object.keys(anchors).length === 0) fetch(ANCHORS_URL).then(r=>r.json()).then(d=> anchors = d.anchorsByPage || d);
@@ -4635,17 +5511,18 @@ async function renderPdfVisual() {
             document.getElementById('nb-f-ward').value = p.ward || 'GW';
             document.getElementById('nb-f-bed').value = p.bed || '';
             document.getElementById('nb-f-shift').value = p.shift || 'Morning';
-            document.getElementById('nb-f-doa').value = p.doa || '';
+            document.getElementById('nb-f-doa').value = formatDateForDisplay(p.doa);
             document.getElementById('nb-f-adm-dx').value = p.diagnosis || '';
 
             // Load ALL 50+ fields from nbValues using our comprehensive function
             loadAllNbFieldsFromValues();
 
         } else if (p.admissionData) {
-            pdfValues = { ...p.admissionData }; if(p.age) pdfValues['age'] = p.age; 
+            pdfValues = { ...p.admissionData }; if(p.age) pdfValues['age'] = p.age; if(pdfValues['doa']) pdfValues['doa'] = formatDateForDisplay(pdfValues['doa']);
             pdfValues['ward'] = p.ward; pdfValues['bed'] = p.bed; pdfValues['shift'] = p.shift;
             Object.keys(MAP_FORM_PDF).forEach(fid => { const pdfKey = MAP_FORM_PDF[fid]; if(pdfValues[pdfKey]) { const el = document.getElementById(fid); if(el) el.value = pdfValues[pdfKey]; } });
             document.getElementById('f-hosp-no').value = p.id || ''; document.getElementById('f-nid-no').value = p.nid || '';
+            document.getElementById('f-doa').value = formatDateForDisplay(p.doa || pdfValues['doa'] || '');
             if(p.diagnosis) { document.getElementById('f-adm-dx').value = p.diagnosis; document.getElementById('f-finaldx').value = p.diagnosis; }
             document.getElementById('f-weight').value = p.weight || '';
             syncFormToPdf(); 
@@ -4779,7 +5656,7 @@ async function saveEdits() {
         updates.ward = document.getElementById('nb-f-ward').value;
         updates.bed = document.getElementById('nb-f-bed').value;
         updates.shift = document.getElementById('nb-f-shift').value;
-        updates.doa = document.getElementById('nb-f-doa').value; 
+        updates.doa = formatDateForDisplay(document.getElementById('nb-f-doa').value); 
 
         // *** FIX: EXPLICITLY UPDATE SEX ***
         updates.sex = getVal('Text39', 'nb-sex-combo'); 
@@ -4832,7 +5709,8 @@ async function saveEdits() {
         updates.shift = document.getElementById('f-shift').value;
         updates.sex = document.getElementById('f-sex').value;
         updates.age = rawAge;
-        updates.doa = document.getElementById('f-doa').value;
+        updates.doa = formatDateForDisplay(document.getElementById('f-doa').value);
+        pdfValues['doa'] = updates.doa;
         updates.weight = document.getElementById('f-weight').value;
         updates.admissionData = { ...pdfValues };
         
@@ -4861,6 +5739,7 @@ async function saveEdits() {
     try {
         await db.collection('patients').doc(currentPatientId).update(updates);
         alert("Saved successfully!");
+        clearAdmissionAutosave();
         closeAdmissionSystem();
     } catch (err) {
         console.error("Save failed: ", err);
@@ -4914,7 +5793,7 @@ async function saveAndAddNewborn(printWin) {
         p.shift = document.getElementById('nb-f-shift').value;
         
         // DOA (Sidebar only)
-        p.doa = document.getElementById('nb-f-doa').value || getLocalISODate();
+        p.doa = formatDateForDisplay(document.getElementById('nb-f-doa').value || getLocalISODate());
 
         // --- CRITICAL FIELDS ---
 
@@ -4964,9 +5843,12 @@ async function saveAndAddNewborn(printWin) {
         p.hopi = getNewbornHopiText();
 
         // Create Logs
-        let logs = `• ${formatTimestamp(Date.now())}\n Admission Record Created.\n\n`;
+        const username = localStorage.getItem('currentUsername');
+        const displayUser = username ? getDisplayUsername(username) : '';
+        const userSuffix = displayUser ? ` - ${displayUser}` : '';
+        let logs = `• ${formatTimestamp(Date.now())}${userSuffix}\n Admission Record Created.\n\n`;
         if(p.plan) { 
-            logs += `• ${formatTimestamp(Date.now())}\n Admission Plan:\n${p.plan}\n\n`; 
+            logs += `• ${formatTimestamp(Date.now())}${userSuffix}\n Admission Plan:\n${p.plan}\n\n`; 
         }
         p.logs = logs;
         
@@ -5001,6 +5883,7 @@ async function saveAndAddNewborn(printWin) {
             const blob = new Blob([pdfOut], { type: 'application/pdf' });
             printWin.location.href = URL.createObjectURL(blob);
             
+            clearAdmissionAutosave();
             closeAdmissionSystem();
         } catch(e) {
             alert("Error: " + e.message);
@@ -5074,7 +5957,7 @@ async function saveAndAddNewborn(printWin) {
                     'Text23': document.getElementById('nb-f-nid-no').value,
                     'Text22': document.getElementById('nb-f-ward').value,
                     'Text24': document.getElementById('nb-f-bed').value,
-                    'Text27': document.getElementById('nb-f-doa').value,
+                    'Text27': formatDateForDisplay(document.getElementById('nb-f-doa').value),
                     'Text29': document.getElementById('nb-f-adm-dx').value
                 };
                 Object.keys(fieldMap).forEach(k => { try { const f = form.getTextField(k); if (f) f.setText(String(fieldMap[k]||'')); } catch (e) {} });
@@ -5102,7 +5985,7 @@ async function saveAndAddNewborn(printWin) {
                 'Text23': document.getElementById('f-nid-no').value,
                 'Text22': pdfValues['ward'] || document.getElementById('f-ward').value,
                 'Text24': pdfValues['bed'] || document.getElementById('f-bed').value,
-                'Text27': pdfValues['doa'] || document.getElementById('f-doa').value,
+                'Text27': formatDateForDisplay(pdfValues['doa'] || document.getElementById('f-doa').value),
                 'Text29': document.getElementById('f-adm-dx').value
             };
             Object.keys(fieldMap).forEach(fieldName => { try { const field = form.getTextField(fieldName); if (field) { const val = fieldMap[fieldName] || ''; field.setText(String(val)); } } catch (err) { console.warn(`Field '${fieldName}' not found in PDF. Ignoring.`); } });
@@ -5110,7 +5993,7 @@ async function saveAndAddNewborn(printWin) {
             const blob = new Blob([pdfOut], { type: 'application/pdf' });
             const url = URL.createObjectURL(blob);
             printWin.location.href = url;
-        } catch (e) { console.error(e); printWin.document.body.innerHTML = "Error: " + e.message; }
+        } catch (e) { console.error(e); printWin.document.body.innerText = "Error: " + e.message; }
     }
 
     async function generatePdfBlob(autoFit, targetWindow) {
@@ -5156,7 +6039,22 @@ async function saveAndAddNewborn(printWin) {
        } catch (e) { throw e; }
     }
 
-    function saveTemplate() { const name = prompt("Template Name:"); if(name) { db.collection('admissions').add({ type:'template', name, values: {...pdfValues} }).then(loadTemplates); } }
+    function saveTemplate() {
+        const name = prompt("Template Name:");
+        if(name) {
+            const cleanValues = {...pdfValues};
+            const keysToExclude = ['name', 'hid', 'age', 'sex', 'weight', 'ward', 'bed', 'doa', 'nid'];
+            keysToExclude.forEach(k => delete cleanValues[k]);
+            
+            const username = localStorage.getItem('currentUsername') || '';
+            db.collection('admissions').add({
+                type: 'template',
+                name,
+                values: cleanValues,
+                createdBy: username
+            }).then(loadTemplates);
+        }
+    }
 
     async function saveAsDraft() {
         const p = {
@@ -5176,7 +6074,7 @@ async function saveAndAddNewborn(printWin) {
             const motherName = getVal('Text1', 'nb-m-name') || "Unknown";
             const manualBabyName = document.getElementById('nb-f-name').value;
             p.name = manualBabyName || ("Baby of " + motherName);
-            p.doa = document.getElementById('nb-f-doa').value || getLocalISODate();
+            p.doa = formatDateForDisplay(document.getElementById('nb-f-doa').value || getLocalISODate());
             p.shift = document.getElementById('nb-f-shift').value || "Morning";
             p.bed = document.getElementById('nb-f-bed').value || "";
             p.targetWard = document.getElementById('nb-f-ward').value || "GW";
@@ -5192,7 +6090,8 @@ async function saveAndAddNewborn(printWin) {
             p.name = document.getElementById('f-name').value || "Unnamed Draft";
             p.id = document.getElementById('f-hosp-no').value || "";
             p.nid = document.getElementById('f-nid-no').value || "";
-            p.doa = document.getElementById('f-doa').value || getLocalISODate();
+            p.doa = formatDateForDisplay(document.getElementById('f-doa').value || getLocalISODate());
+            pdfValues['doa'] = p.doa;
             p.shift = document.getElementById('f-shift').value || "Morning";
             p.bed = document.getElementById('f-bed').value || "";
             p.targetWard = document.getElementById('f-ward').value || "PW";
@@ -5217,10 +6116,12 @@ async function saveAndAddNewborn(printWin) {
             if (currentDraftId) {
                 await db.collection('patients').doc(currentDraftId).set(JSON.parse(JSON.stringify(p)));
                 alert("Draft updated successfully.");
+                clearAdmissionAutosave();
             } else {
                 const docRef = await db.collection('patients').add(JSON.parse(JSON.stringify(p)));
                 currentDraftId = docRef.id;
                 alert("Draft saved successfully.");
+                clearAdmissionAutosave();
             }
         } catch(e) {
             alert("Error saving draft: " + e.message);
@@ -5252,7 +6153,7 @@ async function saveAndAddNewborn(printWin) {
                 document.getElementById('nb-f-name').value = d.name || '';
                 document.getElementById('nb-f-hosp-no').value = d.id || '';
                 document.getElementById('nb-f-nid-no').value = d.nid || '';
-                document.getElementById('nb-f-doa').value = d.doa || '';
+                document.getElementById('nb-f-doa').value = formatDateForDisplay(d.doa);
                 document.getElementById('nb-f-shift').value = d.shift || 'Morning';
                 document.getElementById('nb-f-ward').value = d.targetWard || 'GW';
                 document.getElementById('nb-f-bed').value = d.bed || '';
@@ -5264,12 +6165,13 @@ async function saveAndAddNewborn(printWin) {
             } else {
                 setMode('form');
                 pdfValues = { ...d.admissionData };
+                if (pdfValues['doa']) pdfValues['doa'] = formatDateForDisplay(pdfValues['doa']);
                 
                 // Populate Standard fields
                 document.getElementById('f-name').value = d.name || '';
                 document.getElementById('f-hosp-no').value = d.id || '';
                 document.getElementById('f-nid-no').value = d.nid || '';
-                document.getElementById('f-doa').value = d.doa || '';
+                document.getElementById('f-doa').value = formatDateForDisplay(d.doa);
                 document.getElementById('f-shift').value = d.shift || 'Morning';
                 document.getElementById('f-ward').value = d.targetWard || 'PW';
                 document.getElementById('f-bed').value = d.bed || '';
@@ -5304,14 +6206,82 @@ async function saveAndAddNewborn(printWin) {
     }
 
     function loadTemplates() {
-       db.collection('admissions').where('type','==','template').onSnapshot(snap => {
+       const currentUsername = (localStorage.getItem('currentUsername') || '').toLowerCase().trim();
+       const role = localStorage.getItem('currentUserRole') || '';
+       const hiddenKey = 'hidden_templates_' + currentUsername;
+       
+       if (window.templatesUnsub) window.templatesUnsub();
+       
+       window.templatesUnsub = db.collection('admissions').where('type','==','template').onSnapshot(snap => {
           const list = document.getElementById('template-list'); list.innerHTML='';
+          
+          let hiddenIds = [];
+          try {
+              hiddenIds = JSON.parse(localStorage.getItem(hiddenKey)) || [];
+          } catch(e) {}
+          
           snap.forEach(doc => {
+             const data = doc.data();
+             const createdBy = (data.createdBy || '').toLowerCase().trim();
+             
+             // Rule: If createdBy exists, it must match the current logged-in user.
+             // If createdBy is empty (default template), it is visible to everyone.
+             if (createdBy && createdBy !== currentUsername) {
+                 return;
+             }
+             
+             // Skip if hidden by the user
+             if (hiddenIds.includes(doc.id)) {
+                 return;
+             }
+             
              const d = document.createElement('div'); d.style.padding='8px'; d.style.borderBottom='1px solid #eee'; d.style.cursor='pointer';
-             d.innerHTML = `<span>${doc.data().name}</span> <span style="float:right;color:red;">×</span>`;
+             const nameSpan = document.createElement('span');
+             nameSpan.innerText = data.name || 'Untitled template';
+             const deleteSpan = document.createElement('span');
+             deleteSpan.style = 'float:right;color:red;font-weight:bold;padding:0 5px;';
+             deleteSpan.innerText = '×';
+             d.appendChild(nameSpan);
+             d.appendChild(deleteSpan);
              d.onclick = (e) => {
-                 if(e.target.innerText==='×') { e.stopPropagation(); db.collection('admissions').doc(doc.id).delete(); return; }
-                 pdfValues = { ...doc.data().values }; syncPdfToForm(); if(currentMode === 'pdf') renderPdfVisual();
+                 if(e.target.innerText==='×') {
+                     e.stopPropagation();
+                     const isOwn = (createdBy === currentUsername);
+                     if (isOwn) {
+                         if (confirm(`Are you sure you want to delete the template "${data.name}"?`)) {
+                             db.collection('admissions').doc(doc.id).delete();
+                         }
+                     } else {
+                         if (confirm(`Delete the template "${data.name}" for you?`)) {
+                             hiddenIds.push(doc.id);
+                             localStorage.setItem(hiddenKey, JSON.stringify(hiddenIds));
+                             loadTemplates(); // Re-render immediately
+                         }
+                     }
+                     return;
+                 }
+                 
+                 // Preserve current patient details (except diagnosis: dx is loaded from template!)
+                 const keysToPreserve = ['name', 'hid', 'age', 'sex', 'weight', 'ward', 'bed', 'doa', 'nid'];
+                 const preserved = {};
+                 keysToPreserve.forEach(k => {
+                     if (pdfValues[k] !== undefined) preserved[k] = pdfValues[k];
+                 });
+                 
+                 const templateValues = data.values || {};
+                 
+                 // Merge loaded clinical values with preserved patient details
+                 pdfValues = { ...templateValues, ...preserved };
+                 
+                 // Clean up keysToPreserve that were undefined to avoid polluting pdfValues
+                 keysToPreserve.forEach(k => {
+                     if (preserved[k] === undefined) {
+                         delete pdfValues[k];
+                     }
+                 });
+                 
+                 syncPdfToForm();
+                 if(currentMode === 'pdf') renderPdfVisual();
              };
              list.appendChild(d);
           });
@@ -5365,47 +6335,52 @@ async function saveAndAddNewborn(printWin) {
        pdfValues['name'] = p.name;
        pdfValues['nid'] = formatTimestamp(Date.now());
        
-       p.doa = document.getElementById('f-doa').value || getLocalISODate();
+       p.doa = formatDateForDisplay(document.getElementById('f-doa').value || getLocalISODate());
+       pdfValues['doa'] = p.doa;
        p.shift = document.getElementById('f-shift').value || 'Morning';
        p.weight = document.getElementById('f-weight').value || '';
        p.admissionData = { ...pdfValues };
        
        Object.keys(MAP_PDF_DB).forEach(pk => {
-           if(!p[MAP_PDF_DB[pk]] && pdfValues[pk]) { p[MAP_PDF_DB[pk]] = pdfValues[pk]; }
-       });
-       
-       const aggregated = getAggregatedAdmissionData();
-       p.hopi = aggregated.hopi;
-       p.diagnosis = aggregated.diagnosis;
-       p.plan = aggregated.plan;
-       
-       // --- FIX STARTS HERE ---
-    // Force read from the DOM element to ensure we catch exactly what is on screen
-    const rawPlanInput = document.getElementById('f-plan').value || aggregated.plan || "";
+            if(!p[MAP_PDF_DB[pk]] && pdfValues[pk]) { p[MAP_PDF_DB[pk]] = pdfValues[pk]; }
+        });
+        
+        const aggregated = getAggregatedAdmissionData();
+        p.hopi = aggregated.hopi;
+        p.diagnosis = aggregated.diagnosis;
+        p.plan = aggregated.plan;
+        
+        // --- FIX STARTS HERE ---
+        // Force read from the DOM element to ensure we catch exactly what is on screen
+        const rawPlanInput = document.getElementById('f-plan').value || aggregated.plan || "";
 
-    let logs = `• ${formatTimestamp(Date.now())}\n Admission Record Created.\n\n`;
-    
-    // Check rawPlanInput instead of aggregated.plan
-    if(rawPlanInput && rawPlanInput.trim().length > 0) {
-        logs += `• ${formatTimestamp(Date.now())}\n Admission Plan:\n${rawPlanInput.trim()}\n\n`;
-    }
-    p.logs = logs;
-    // --- FIX ENDS HERE ---
-
-       try {
-           p.isDraft = false;
-           if (currentDraftId) {
-               await db.collection('patients').doc(currentDraftId).set(JSON.parse(JSON.stringify(p)));
-               currentDraftId = null;
-           } else {
-               await db.collection('patients').add(JSON.parse(JSON.stringify(p)));
-           }
-       }
-       catch (dbError) { alert("CRITICAL ERROR: " + dbError.message); if(printWin) printWin.close(); return; }
+        const username = localStorage.getItem('currentUsername');
+        const displayUser = username ? getDisplayUsername(username) : '';
+        const userSuffix = displayUser ? ` - ${displayUser}` : '';
+        let logs = `• ${formatTimestamp(Date.now())}${userSuffix}\n Admission Record Created.\n\n`;
+        
+        // Check rawPlanInput instead of aggregated.plan
+        if(rawPlanInput && rawPlanInput.trim().length > 0) {
+            logs += `• ${formatTimestamp(Date.now())}${userSuffix}\n Admission Plan:\n${rawPlanInput.trim()}\n\n`;
+        }
+        p.logs = logs;
+        // --- FIX ENDS HERE ---
+        
+        try {
+            p.isDraft = false;
+            if (currentDraftId) {
+                await db.collection('patients').doc(currentDraftId).set(JSON.parse(JSON.stringify(p)));
+                currentDraftId = null;
+            } else {
+                await db.collection('patients').add(JSON.parse(JSON.stringify(p)));
+            }
+        }
+        catch (dbError) { alert("CRITICAL ERROR: " + dbError.message); if(printWin) printWin.close(); return; }
        
        try { await generatePdfBlob(currentMode === 'form', printWin); } 
        catch (pdfError) { console.error(pdfError); if (printWin) printWin.document.body.innerHTML = "<h2 style='color:red'>PDF Failed</h2>"; alert("Saved, but PDF failed."); }
        
+       clearAdmissionAutosave();
        closeAdmissionSystem();
        pdfValues={};
        document.querySelectorAll('#view-form input, #view-form textarea').forEach(e=>e.value='');
@@ -5439,8 +6414,7 @@ function isPaediatric(patient) {
             const birthDate = new Date(`${patient.dob}T${patient.dot || '00:00'}:00`);
             
             // Parse Date of Admission (Fallback to current date if missing)
-            // Note: DB stores 'doa' as 'YYYY-MM-DD'
-            const admissionDate = patient.doa ? new Date(patient.doa) : new Date();
+            const admissionDate = patient.doa ? parseDateForOrder(patient.doa) : new Date();
             
             // Ensure both dates are valid before math
             if (!isNaN(birthDate.getTime()) && !isNaN(admissionDate.getTime())) {
@@ -5463,6 +6437,23 @@ function isPaediatric(patient) {
     return false; 
 }
 
+function buildPaediatricRoundNoteText(p, medications = '') {
+    const displayAge = (getDisplayAge(p) || '').trim();
+    const displaySex = (p.sex || '').trim();
+    const ageSex = `${displayAge}${displaySex ? ` / ${displaySex}` : ''}`;
+    return `Morning Rounds S/B Dr.\n\n${ageSex}\n\n${p.diagnosis || ''}\n\nIssues:\n-\n\nGC:\nOE: T:  C, P:  bpm, RR:  /min, SpO2:  %\nBP:  mmHg\n\nRS:\nCVS:\nPA:\n\nTx:\n${medications}\n\nAdvice:\n-`;
+}
+
+function buildNeonateRoundNoteText(p, medications = '') {
+    const displayAge = (getDisplayAge(p) || '').trim();
+    const cgaText = getLiveCGA(p).trim().replace(/^\((.*)\)$/, '$1');
+    const ageLine = `${displayAge}${cgaText ? `, ${cgaText}` : ''}`;
+    const bwt = p.newbornData?.['Text41'] || p.weight || '';
+    const twtStr = p.twt ? `${p.twt} kg` : '';
+    const txText = medications && medications.trim() ? medications : '-';
+    return `Morning Rounds S/B Dr.\n\n${ageLine}\n${p.diagnosis || ''}\n\nBWT: ${bwt}\nYWT:\nTWT: ${twtStr}\nWL: -0%\n\n\nIssues:\n-\n\nGC: \nOE: T:  C, P:  bpm, RR:  /min, SpO2:  %\nBP:  mmHg\nRS:\nCVS:\nPA:\n\nFeed:\nTF:\nUOP (ml/kg/hr):\nI/O:\n\nTx:\n${txText}\n\nAdvice:\n-`;
+}
+
 function handleRoundNoteClick(patientId) {
     const p = localPatients[patientId];
     if (!p) return;
@@ -5475,17 +6466,15 @@ function handleRoundNoteClick(patientId) {
     let template = "";
 
     if (isPaeds) {
-        template = `Morning Rounds S/B Dr. \nWeight: ${p.weight || ''}\n\nIssues: \nGC: \nOE: T:             C, P:              bpm, RR:         , SpO2:     \nBP:                 mmHg \n\u00A0\nRS: \nCVS: \nPA: \nTx: ${medications}\nAdvice:- `;
+        template = buildPaediatricRoundNoteText(p, medications);
     } else {
-        let bwt = p.newbornData?.['Text41'] || p.weight || '';
-        const twtStr = p.twt ? `${p.twt} kg` : '';
-        
-        // NEW: WL added right beneath TWT
-        template = `Morning Rounds S/B Dr. \nBWT: ${bwt}\nTWT: ${twtStr}\nWL: -0%\n\nIssues: \nGC: \nOE: T:     C, P:     bpm, RR:     , BP:     mmHg, SpO2:     \nRS: \nCVS: \nPA: \n\u00A0\nFeed: \nTF:     \nUOP (ml/kg/hr):     \nI/O:     \nTx: ${medications}\nAdvice:- `;
+        template = buildNeonateRoundNoteText(p, medications);
     }
 
     draftInput.innerText = template;
+    p.currentPlanDraft = template;
     saveDraftPlan(patientId, template);
+    checkLogInput(patientId);
     draftInput.focus();
 }
 
@@ -5500,17 +6489,16 @@ async function generatePrintOnly(patientId) {
     if (!printText) {
         const isPaeds = isPaediatric(p);
         if (isPaeds) {
-            printText = `Morning Rounds S/B Dr. \nWeight: ${p.weight || ''}\n\nIssues: \nGC: \nOE: T:             C, P:              bpm, RR:         , SpO2:     \nBP:                 mmHg \n\u00A0\nRS: \nCVS: \nPA: \nTx: ${p.medications || ''}\nAdvice:- `;
+            printText = buildPaediatricRoundNoteText(p, p.medications || '');
         } else {
-            let bwt = p.newbornData?.['Text41'] || p.weight || '';
-            printText = `Morning Rounds S/B Dr. \nBWT: ${bwt}\nTWT:\n\nIssues: \nGC: \nOE: T:           C, P:            bpm, RR:        , BP:               mmHg, SpO2:     \nRS: \nCVS: \nPA: \n\u00A0\nFeed: \nTF:     \nUOP (ml/kg/hr):     \nI/O:     \nTx: ${p.medications || ''}\nAdvice:- `;
+            printText = buildNeonateRoundNoteText(p, p.medications || '');
         }
     }
 
     const printWin = window.open('', '_blank');
 
     if (printWin) {
-        printWin.document.write('<html><body style="display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;"><h2>Compiling Round Note PDF...</h2></body></html>');
+        printWin.document.write('<html><head><title>Roundnote</title></head><body style="display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;"><h2>Compiling Round Note PDF...</h2></body></html>');
     } else {
         alert("Please enable popups to print.");
         return;
@@ -5520,138 +6508,675 @@ async function generatePrintOnly(patientId) {
         await generateRoundNotePdf(p, printText, printWin);
     } catch (err) {
         console.error("Print Failed: ", err);
-        if (printWin) printWin.document.body.innerHTML = `<h3 style="color:red">Failed: ${err.message}</h3>`;
+        if (printWin) printWin.document.body.innerHTML = `<h3 style="color:red">Failed: ${escapeHtml(err.message)}</h3>`;
     }
+}
+
+async function getRoundNotePdfTemplateBytes() {
+    const remoteUrl = 'https://raw.githubusercontent.com/nuhadwrk/admission/main/Roundnote.pdf';
+    const response = await fetch(remoteUrl, { cache: 'no-store' });
+    if (!response.ok) throw new Error(`Round note PDF fetch failed: ${response.status}`);
+    return await response.arrayBuffer();
 }
 
 async function generateRoundNotePdf(patient, rawNoteText, targetWindow) {
     await ensurePDFLib();
 
-    // Determine which template to load based on Admission Age
-    const isPaeds = isPaediatric(patient);
-    const FORM_URL = isPaeds 
-        ? 'https://raw.githubusercontent.com/nuhadwrk/admission/main/PW_form.pdf'
-        : 'https://raw.githubusercontent.com/nuhadwrk/admission/main/NICU_form.pdf';
-
-    const bytes = await fetch(FORM_URL).then(r => r.arrayBuffer());
+    const bytes = await getRoundNotePdfTemplateBytes();
     const pdfDoc = await PDFLib.PDFDocument.load(bytes);
+    pdfDoc.setTitle('Roundnote');
     const form = pdfDoc.getForm();
 
-    const pName = patient.name || '';
     const hospNo = patient.id || '';
-let dobDisplay = patient.dob || '';
-    if (patient.dot) {
-        dobDisplay += ` ${patient.dot}`;
-    }
-
-// 1. We MUST define and calculate ageDisplay first
-    let ageDisplay = patient.age || '';
-    if (patient.isAutoAge && patient.dob && patient.dot) {
-        ageDisplay = calculateNeonatalAge(patient.dob, patient.dot).display;
-    }
-
-    // 2. NOW we can safely add gender to age display for PW mode
-    if (isPaeds && patient.sex) {
-        ageDisplay = ageDisplay ? `${ageDisplay} / ${patient.sex}` : patient.sex;
-    }
-
-    let cgaDisplay = getLiveCGA(patient) || '';
-    if (cgaDisplay) {
-        // Strip out the brackets and extract the raw value
-        let rawCga = cgaDisplay.replace('(CGA: ', '').replace(')', '').trim();
-        
-        // NEW: Prepend "CGA: " for NICU mode
-        cgaDisplay = !isPaeds ? `CGA: ${rawCga}` : rawCga;
-    }
-
-    let bwt = (patient.newbornData?.['Text41'] || patient.weight || '').replace(/kg/i, '').trim();
-
-    let twtText = ""; // NEW: Variable for Today's Weight
-    let wlText = ""; // NEW variable for Weight Loss
-          let sbText = ""; // NEW variable for Doctor's Name
-    let issuesText = "";
-    let gcText = "";
-    let oeText = "";
-    let txText = "";
-    let adviceText = "";
-
-    const text = (rawNoteText || "").trim();
-
-    if (text.length > 5) {
-        // NEW: Regex to capture the Doctor's name (stops at the end of the line)
-        const sbMatch = text.match(/S\/B Dr\.([^\n]*)/i);
-        
-        // UPDATED: TWT regex now stops if it sees WL:
-        const twtMatch = text.match(/TWT:([\s\S]*?)(?=WL:|Issues:|GC:|OE:|Tx:|Advice:|$)/i);
-        
-        // NEW: Regex to capture the WL value
-        const wlMatch = text.match(/WL:([\s\S]*?)(?=Issues:|GC:|OE:|Tx:|Advice:|$)/i);
-        
-        const issuesMatch = text.match(/Issues:([\s\S]*?)(?=GC:|OE:|Tx:|Advice:|$)/i);
-        const gcMatch = text.match(/GC:([\s\S]*?)(?=OE:|Tx:|Advice:|$)/i);
-        const oeMatch = text.match(/OE:([\s\S]*?)(?=Tx:|Advice:|$)/i);
-        const txMatch = text.match(/Tx:([\s\S]*?)(?=Advice:|$)/i);
-        const adviceMatch = text.match(/Advice:([\s\S]*)$/i);
-
-        sbText = sbMatch ? sbMatch[1].trim() : "";
-        twtText = twtMatch ? twtMatch[1].trim() : ""; 
-        wlText = wlMatch ? wlMatch[1].trim() : ""; 
-        issuesText = issuesMatch ? issuesMatch[1].replace(/[\r\n]+/g, ' ').trim() : "";
-        gcText = gcMatch ? gcMatch[1].trim() : "";
-        oeText = oeMatch ? oeMatch[1].trim() : "";
-        txText = txMatch ? txMatch[1].trim() : "";
-        adviceText = adviceMatch ? adviceMatch[1].trim() : text;
-    }
-
+    const headerText = `${formatTimestamp(Date.now())}\n${calculateDaysAdmitted(patient.doa)}`;
+    const noteText = (rawNoteText || '').trim();
+    const noteChunks = splitRoundNoteText(noteText);
     const fieldMap = {
-        'date': formatTimestamp(Date.now()),
-        'doa': calculateDaysAdmitted(patient.doa),
-        
-        // UPDATED: Dynamically injects the doctor's name you typed
-        'sb': `Morning Rounds S/B Dr. ${sbText}`.trim(),
-
-        'name': pName,
-        'ID': hospNo,
-        'DOB': dobDisplay,
-        'AGE': ageDisplay,
-        'CGA': cgaDisplay,
-
-        'weight': isPaeds ? (patient.weight || '').replace(/kg/i, '').trim() : '',
-        'bwt': isPaeds ? (patient.weight || '').replace(/kg/i, '').trim() : bwt,
-        'twt': twtText.replace(/kg/gi, '').trim(),
-        
-        // NEW: Maps directly to the 'wl' field on your PDF
-        'wl': wlText,
-
-        'dx': patient.diagnosis || '',
-        'issues': issuesText || (patient.issues || '').replace(/[\r\n]+/g, ' ').trim(),
-
-        'GC': gcText,
-        'OE': oeText,
-        'Tx': txText || patient.medications || '',
-        'Advice': adviceText
+        date: headerText,
+        ID: hospNo,
+        notes1: noteChunks[0] || '',
+        notes2: noteChunks[1] || '',
+        notes3: noteChunks[2] || '',
+        notes4: noteChunks[3] || ''
     };
 
-    Object.keys(fieldMap).forEach(fieldName => {
+    Object.entries(fieldMap).forEach(([fieldName, value]) => {
         try {
             const field = form.getTextField(fieldName);
-            if (field) field.setText(String(fieldMap[fieldName]));
+            if (fieldName.startsWith('notes')) {
+                field.enableMultiline();
+                field.setFontSize(12);
+            } else {
+                field.setFontSize(11);
+            }
+            field.setText(String(value));
         } catch (e) {
-            // Fails silently if PW_form.pdf doesn't contain fields like 'CGA'
             console.warn(`Field missing in PDF form: ${fieldName}`);
         }
     });
+
+    const needsMoreThanTwoPages = Boolean((noteChunks[2] || '').trim() || (noteChunks[3] || '').trim());
+    if (!needsMoreThanTwoPages) {
+        while (pdfDoc.getPageCount() > 2) {
+            pdfDoc.removePage(pdfDoc.getPageCount() - 1);
+        }
+    }
 
     const pdfBytesOut = await pdfDoc.save();
     const blob = new Blob([pdfBytesOut], { type: 'application/pdf' });
     const url = URL.createObjectURL(blob);
 
     if (targetWindow && !targetWindow.closed) {
+        try { targetWindow.document.title = 'Roundnote'; } catch (e) {}
         targetWindow.location.href = url;
     } else {
         window.open(url, '_blank');
     }
 }
+
+function splitRoundNoteText(text) {
+    const maxCharsPerLine = 82;
+    const maxLinesPerPage = 42;
+    const lines = [];
+
+    String(text || '').split('\n').forEach(line => {
+        const rawLine = line.trimEnd();
+        if (rawLine.length <= maxCharsPerLine) {
+            lines.push(rawLine);
+            return;
+        }
+
+        let remaining = rawLine;
+        while (remaining.length > maxCharsPerLine) {
+            let breakAt = remaining.lastIndexOf(' ', maxCharsPerLine);
+            if (breakAt < 20) breakAt = maxCharsPerLine;
+            lines.push(remaining.slice(0, breakAt).trimEnd());
+            remaining = remaining.slice(breakAt).trimStart();
+        }
+        lines.push(remaining);
+    });
+
+    const chunks = [];
+    for (let i = 0; i < 4; i++) {
+        chunks.push(lines.slice(i * maxLinesPerPage, (i + 1) * maxLinesPerPage).join('\n'));
+    }
+    return chunks;
+}
+    // --- CUSTOM FIRESTORE AUTHENTICATION ---
+    async function getPasswordHash(username, password) {
+        const encoder = new TextEncoder();
+        const salt = "_dharaka_salt_2026_";
+        const data = encoder.encode(username.trim().toLowerCase() + password + salt);
+        const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+        return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function initDefaultUsers() {
+        try {
+            const sharedAccounts = [
+                { id: 'hmhpd_doc', username: 'hmhpd', passwordHash: '589a005e92bc1753bf81da678810486e8003cfe547e6c0f079ab5d02eaec375b', role: 'readonly', isIntern: false },
+                { id: 'gmo_doc', username: 'gmo', passwordHash: 'e1efb57e36fd866343e9382c6011a6a6ca88bde8d17a2a925995cd3f202b23f0', role: 'readonly-neonates', isIntern: false },
+                { id: 'intern1_doc', username: 'intern1', passwordHash: '313cb641d368cc72ff0c889de5a888d8226737521daec194b495f546622a5533', role: 'write', isIntern: true },
+                { id: 'intern2_doc', username: 'intern2', passwordHash: '7657558bfc37c17a5c250a8cb4544c6b7e13e9c12e7a0a19e4983c783f73c90d', role: 'write', isIntern: true },
+                { id: 'intern3_doc', username: 'intern3', passwordHash: 'ad5f9e2590af0ef70276f5d76f2ac3d33297f68a880cd8cee1c11c66fceb91cc', role: 'write', isIntern: true },
+                { id: 'intern4_doc', username: 'intern4', passwordHash: '0affbb3bfdcf03d967ad93f3cbbf1cb53e35f4abcd9989337ed6063b9b8ab07c', role: 'write', isIntern: true }
+            ];
+
+            const batch = db.batch();
+            for (const account of sharedAccounts) {
+                const docRef = db.collection('users').doc(account.id);
+                const doc = await docRef.get();
+                const data = {
+                    username: account.username,
+                    passwordHash: account.passwordHash,
+                    role: account.role,
+                    isIntern: account.isIntern
+                };
+
+                if (!doc.exists) {
+                    batch.set(docRef, data);
+                } else {
+                    batch.update(docRef, data);
+                }
+            }
+            await batch.commit();
+        } catch (e) {
+            console.error("Failed to sync shared accounts:", e);
+        }
+    }
+
+    async function showForgotPasswordAlert(e) {
+        if(e) e.preventDefault();
+        await ensureFirebaseAuth();
+        const userEl = document.getElementById('login-username');
+        const username = userEl.value.trim().toLowerCase();
+        
+        if (!username) {
+            alert("Please enter your username or email in the username field first.");
+            return;
+        }
+        
+        // 1. Check if the user is nuhad or if they typed the admin email directly
+        if (username === 'nuhad' || username === 'nuhad.opd@gmail.com') {
+            try {
+                await firebase.auth().sendPasswordResetEmail('nuhad.opd@gmail.com');
+                alert("A password reset link has been sent to nuhad.opd@gmail.com. Please check your inbox.");
+            } catch(err) {
+                alert("Error sending password reset email: " + err.message);
+            }
+            return;
+        }
+        
+        // 2. Query Firestore users table to check if there is an email linked to this username
+        try {
+            const snap = await db.collection('users').where('username', '==', username).get();
+            if (!snap.empty) {
+                const u = snap.docs[0].data();
+                if (u.email && u.email.trim().includes('@')) {
+                    await firebase.auth().sendPasswordResetEmail(u.email.trim());
+                    alert(`A password reset link has been sent to ${u.email.trim()}. Please check your inbox.`);
+                    return;
+                }
+            }
+        } catch(err) {
+            console.warn("Firestore lookup failed for forgot password email mapping:", err);
+        }
+        
+        // 3. Fallback: If they entered a direct email address
+        if (username.includes('@')) {
+            try {
+                await firebase.auth().sendPasswordResetEmail(username);
+                alert(`A password reset link has been sent to ${username}. Please check your inbox.`);
+            } catch(err) {
+                alert("Error sending password reset email: " + err.message);
+            }
+        } else {
+            alert("Please contact the Admin to reset your password.");
+        }
+    }
+
+    async function submitLogin(e) {
+        if (e) e.preventDefault();
+        await ensureFirebaseAuth();
+        const userEl = document.getElementById('login-username');
+        const passEl = document.getElementById('login-password');
+        const errEl = document.getElementById('login-error-msg');
+        const submitBtn = document.getElementById('login-submit-btn');
+        
+        const username = userEl.value.trim().toLowerCase();
+        const password = passEl.value;
+        
+        if (!username || !password) {
+            errEl.innerText = "Please enter username and password.";
+            errEl.style.display = "block";
+            return;
+        }
+        
+        errEl.style.display = "none";
+        submitBtn.innerText = "Signing in...";
+        submitBtn.disabled = true;
+        
+        // 1. Determine if this login maps to a Firebase Auth email
+        let loginEmail = null;
+        let mappedUsername = username;
+        
+        const firebaseLoginMap = {
+            nuhad: 'nuhad.opd@gmail.com',
+            aisha: 'aishath.shauzab@hmh.mv',
+            lamha: 'lamha@hmh.mv',
+            samha: 'aminath.samha@hmh.mv',
+            waafira: 'aminath.waafira@hmh.mv',
+            yumna: 'aishath.yumna@hmh.mv',
+            zahura: 'fathimath.zahura@hmh.mv',
+            haura: 'mariyam.haura@hmh.mv',
+            nashid: 'dr.nuhadh.nashid@hmh.mv',
+            shuhurath: 'shuhurath.abdullah@hmh.mv'
+        };
+
+        if (firebaseLoginMap[username]) {
+            loginEmail = firebaseLoginMap[username];
+            mappedUsername = username;
+        } else if (username.includes('@')) {
+            loginEmail = username;
+        } else {
+            // Check Firestore users lookup for linked email
+            try {
+                const snap = await db.collection('users').where('username', '==', username).get();
+                if (!snap.empty) {
+                    const u = snap.docs[0].data();
+                    if (u.email && u.email.trim().includes('@')) {
+                        loginEmail = u.email.trim();
+                        mappedUsername = u.username;
+                    }
+                }
+            } catch(err) {
+                console.warn("Firestore lookup failed for email mapping check:", err);
+            }
+        }
+        
+        if (loginEmail) {
+            // Firebase Auth login route
+            try {
+                const userCredential = await firebase.auth().signInWithEmailAndPassword(loginEmail, password);
+                const user = userCredential.user;
+                
+                let role = loginEmail === 'nuhad.opd@gmail.com' ? 'admin' : 'write';
+                const roleDoc = await db.collection('users').doc(user.uid).get();
+                if (roleDoc.exists) {
+                    role = roleDoc.data().role;
+                    if (loginEmail === 'nuhad.opd@gmail.com' && role !== 'admin') {
+                        role = 'admin';
+                        await db.collection('users').doc(user.uid).update({ role: 'admin' });
+                    }
+                    const userTheme = roleDoc.data().theme;
+                    if (userTheme && !isLocalOnlyThemeAccount(mappedUsername)) {
+                        localStorage.setItem('theme_' + mappedUsername.toLowerCase(), userTheme);
+                        document.documentElement.setAttribute('data-theme', userTheme);
+                    }
+                } else {
+                    await db.collection('users').doc(user.uid).set({
+                        username: mappedUsername,
+                        email: loginEmail,
+                        role: role,
+                        isIntern: false
+                    });
+                }
+                
+                localStorage.setItem('currentUserDocId', user.uid);
+                localStorage.setItem('currentUsername', mappedUsername);
+                localStorage.setItem('currentUserRole', role);
+                localStorage.setItem('authType', 'firebase');
+                
+                userEl.value = "";
+                passEl.value = "";
+                submitBtn.innerText = "Sign In";
+                submitBtn.disabled = false;
+                
+                startAuthenticatedApp(mappedUsername, role);
+            } catch (fbErr) {
+                console.error(fbErr);
+                errEl.innerText = "Invalid username or password.";
+                errEl.style.display = "block";
+                submitBtn.innerText = "Sign In";
+                submitBtn.disabled = false;
+            }
+        } else {
+            // Custom local Firestore auth check
+            try {
+                const snap = await db.collection('users').where('username', '==', username).get();
+                if (snap.empty) {
+                    errEl.innerText = "Invalid username or password.";
+                    errEl.style.display = "block";
+                    submitBtn.innerText = "Sign In";
+                    submitBtn.disabled = false;
+                    return;
+                }
+                
+                const userDoc = snap.docs[0];
+                const u = userDoc.data();
+                
+                const enteredHash = await getPasswordHash(username, password);
+                if (enteredHash !== u.passwordHash) {
+                    errEl.innerText = "Invalid username or password.";
+                    errEl.style.display = "block";
+                    submitBtn.innerText = "Sign In";
+                    submitBtn.disabled = false;
+                    return;
+                }
+                
+                localStorage.setItem('currentUserDocId', userDoc.id);
+                localStorage.setItem('currentUsername', u.username);
+                localStorage.setItem('currentUserRole', u.role);
+                localStorage.setItem('authType', 'custom');
+                
+                if (u.theme && !isLocalOnlyThemeAccount(u.username)) {
+                    localStorage.setItem('theme_' + u.username.toLowerCase(), u.theme);
+                    document.documentElement.setAttribute('data-theme', u.theme);
+                }
+                
+                userEl.value = "";
+                passEl.value = "";
+                submitBtn.innerText = "Sign In";
+                submitBtn.disabled = false;
+                
+                startAuthenticatedApp(u.username, u.role);
+            } catch (e) {
+                console.error(e);
+                errEl.innerText = "Error logging in: " + e.message;
+                errEl.style.display = "block";
+                submitBtn.innerText = "Sign In";
+                submitBtn.disabled = false;
+            }
+        }
+    }
+
+    function getDisplayUsername(username) {
+        let clean = username.split('@')[0].trim();
+        if (clean.includes('.')) {
+            clean = clean.split('.')[0];
+        }
+        const lower = clean.toLowerCase();
+        if (lower === 'hmhpd' || lower === 'gmo') {
+            return lower.toUpperCase();
+        }
+        return clean.charAt(0).toUpperCase() + clean.slice(1);
+    }
+
+    function setupProfileDisplay(username, role) {
+        document.getElementById('user-profile-container').style.display = 'inline-block';
+        document.getElementById('active-user-display').innerText = getDisplayUsername(username);
+        
+        const adminBtn = document.getElementById('btn-admin-panel');
+        if (adminBtn) {
+            adminBtn.style.display = role === 'admin' ? 'block' : 'none';
+        }
+        
+        applyRoleRestrictions(role);
+        
+        // Load and apply the profile-specific theme
+        const userTheme = localStorage.getItem('theme_' + username.toLowerCase());
+        if (userTheme) {
+            document.documentElement.setAttribute('data-theme', userTheme);
+        } else {
+            document.documentElement.setAttribute('data-theme', 'light');
+        }
+    }
+
+    function applyRoleRestrictions(role) {
+        const isReadonly = role === 'readonly' || role === 'readonly-neonates';
+
+        const admBtn = document.querySelector('.top-buttons button[onclick="launchAdmissionSystem(true)"]');
+        if (admBtn) admBtn.style.display = isReadonly ? 'none' : 'inline-block';
+        
+        const dcBtn = document.querySelector('.top-buttons button[onclick="launchDischargeSystem()"]');
+        if (dcBtn) dcBtn.style.display = isReadonly ? 'none' : 'inline-block';
+        
+        window.currentUserRole = role;
+    }
+
+    function toggleProfileDropdown() {
+        const d = document.getElementById('profileDropdown');
+        if (d) d.classList.toggle('show');
+    }
+
+    async function logoutUser() {
+        await ensureFirebaseAuth();
+        firebase.auth().signOut().then(() => {
+            localStorage.removeItem('currentUserDocId');
+            localStorage.removeItem('currentUsername');
+            localStorage.removeItem('currentUserRole');
+            localStorage.removeItem('authType');
+            document.documentElement.setAttribute('data-theme', 'light');
+            window.location.reload();
+        }).catch(() => {
+            localStorage.removeItem('currentUserDocId');
+            localStorage.removeItem('currentUsername');
+            localStorage.removeItem('currentUserRole');
+            localStorage.removeItem('authType');
+            document.documentElement.setAttribute('data-theme', 'light');
+            window.location.reload();
+        });
+    }
+
+    function openProfileSettings() {
+        const modal = document.getElementById('profile-settings-modal');
+        const usernameInput = document.getElementById('profile-new-username');
+        const passInput = document.getElementById('profile-new-password');
+        
+        const authType = localStorage.getItem('authType');
+        if (usernameInput) {
+            usernameInput.value = localStorage.getItem('currentUsername') || '';
+            usernameInput.disabled = authType === 'firebase';
+        }
+        if (passInput) passInput.value = '';
+        if (modal) modal.style.display = 'flex';
+        
+        // Hide profile dropdown
+        const d = document.getElementById('profileDropdown');
+        if (d) d.classList.remove('show');
+    }
+
+    function closeProfileSettings() {
+        const modal = document.getElementById('profile-settings-modal');
+        if (modal) modal.style.display = 'none';
+    }
+
+    async function saveProfileSettings() {
+        const usernameInput = document.getElementById('profile-new-username');
+        const passInput = document.getElementById('profile-new-password');
+        const docId = localStorage.getItem('currentUserDocId');
+        const authType = localStorage.getItem('authType');
+        
+        if (!docId) return;
+        
+        const newUsername = usernameInput.value.trim().toLowerCase();
+        const newPassword = passInput.value;
+        
+        if (!newUsername) {
+            alert("Username cannot be empty.");
+            return;
+        }
+        
+        try {
+            if (authType === 'firebase') {
+                if (newPassword) {
+                    const user = firebase.auth().currentUser;
+                    if (user) {
+                        await user.updatePassword(newPassword);
+                        alert("Password updated successfully!");
+                    } else {
+                        alert("Please sign out and sign back in to update your password.");
+                        return;
+                    }
+                } else {
+                    alert("No changes made.");
+                }
+                closeProfileSettings();
+                return;
+            }
+            
+            // Check if username is taken by another account (for custom users only)
+            const snap = await db.collection('users').where('username', '==', newUsername).get();
+            if (!snap.empty && snap.docs[0].id !== docId) {
+                alert("Username is already taken.");
+                return;
+            }
+            
+            const updates = { username: newUsername };
+            if (newPassword) {
+                updates.passwordHash = await getPasswordHash(newUsername, newPassword);
+            } else if (newUsername !== localStorage.getItem('currentUsername')) {
+                // If username changed but password didn't, we must rehash the password with the new username as salt!
+                alert("Since you changed your username, you must also set a new password.");
+                return;
+            }
+            
+            await db.collection('users').doc(docId).update(updates);
+            localStorage.setItem('currentUsername', newUsername);
+            
+            alert("Profile updated successfully!");
+            closeProfileSettings();
+            window.location.reload();
+            
+        } catch(e) {
+            alert("Error updating profile: " + e.message);
+        }
+    }
+
+    function openAdminPanel() {
+        const modal = document.getElementById('admin-panel-modal');
+        if (modal) modal.style.display = 'flex';
+        
+        // Hide profile dropdown
+        const d = document.getElementById('profileDropdown');
+        if (d) d.classList.remove('show');
+    }
+
+    function closeAdminPanel() {
+        const modal = document.getElementById('admin-panel-modal');
+        if (modal) modal.style.display = 'none';
+    }
+
+    async function resetInternAccounts() {
+        if (!confirm("Reset all intern accounts back to the stored shared-account credential?")) {
+            return;
+        }
+        
+        try {
+            const batch = db.batch();
+            const interns = [
+                { id: 'intern1_doc', username: 'intern1', passwordHash: '313cb641d368cc72ff0c889de5a888d8226737521daec194b495f546622a5533' },
+                { id: 'intern2_doc', username: 'intern2', passwordHash: '7657558bfc37c17a5c250a8cb4544c6b7e13e9c12e7a0a19e4983c783f73c90d' },
+                { id: 'intern3_doc', username: 'intern3', passwordHash: 'ad5f9e2590af0ef70276f5d76f2ac3d33297f68a880cd8cee1c11c66fceb91cc' },
+                { id: 'intern4_doc', username: 'intern4', passwordHash: '0affbb3bfdcf03d967ad93f3cbbf1cb53e35f4abcd9989337ed6063b9b8ab07c' }
+            ];
+            
+            for (const account of interns) {
+                const docRef = db.collection('users').doc(account.id);
+                batch.set(docRef, {
+                    username: account.username,
+                    passwordHash: account.passwordHash,
+                    role: 'write',
+                    isIntern: true
+                });
+            }
+            
+            await batch.commit();
+            alert("Intern accounts have been reset successfully!");
+            closeAdminPanel();
+            
+        } catch(e) {
+            alert("Error resetting intern accounts: " + e.message);
+        }
+    }
+
+    function resetAllCards() {
+        if (typeof localPatients === 'undefined') return;
+        Object.keys(localPatients).forEach(id => {
+            const hopiContent = document.getElementById(`hopi-content-${id}`);
+            const hopiBtn = document.getElementById(`hopi-toggle-btn-${id}`);
+            if (hopiContent && hopiContent.classList.contains('expanded')) {
+                hopiContent.classList.remove('expanded');
+            }
+            if (hopiBtn && hopiBtn.classList.contains('expanded')) {
+                hopiBtn.classList.remove('expanded');
+            }
+            
+            const planHist = document.getElementById(`plan-hist-${id}`);
+            const planBtn = document.getElementById(`plan-toggle-btn-${id}`);
+            if (planHist && planHist.classList.contains('expanded')) {
+                planHist.classList.remove('expanded');
+                if (planBtn) planBtn.classList.remove('expanded');
+                
+                const editLink = document.getElementById(`card-edit-link-${id}`);
+                if (editLink) editLink.style.display = 'none';
+                
+                const recentLogs = document.getElementById(`recent-logs-${id}`);
+                if (recentLogs) recentLogs.style.display = 'block';
+                
+                const listEl = document.getElementById(`full-list-${id}`);
+                if (listEl && listEl.classList.contains('editing-mode')) {
+                    toggleEditHistory(id, 'card');
+                }
+            }
+            
+            const ageToggle = document.getElementById(`age-toggle-${id}`);
+            if (ageToggle) ageToggle.style.display = 'none';
+            
+            const twtToggle = document.getElementById(`twt-toggle-${id}`);
+            if (twtToggle) twtToggle.style.display = 'none';
+        });
+    }
+
+    // Close profile dropdown when clicking outside
+    window.addEventListener('click', function(e) {
+        if (!e.target.closest('.card-action-menu') && !e.target.closest('.card-menu-btn')) {
+            closeCardActionMenus();
+        }
+        const container = document.getElementById('user-profile-container');
+        const dropdown = document.getElementById('profileDropdown');
+        if (container && !container.contains(e.target)) {
+            if (dropdown) dropdown.classList.remove('show');
+        }
+
+        // Reset/Collapse all patient cards when clicking outside
+        const clickedCard = e.target.closest('.patient-card');
+        const clickedModal = e.target.closest('.modal-content') || e.target.closest('.modal-overlay');
+        const clickedSidebar = e.target.closest('#admSidebar') || e.target.closest('.adm-sidebar-toggle');
+        const clickedForm = e.target.closest('#notesCard') || e.target.closest('#handoverHeader') || e.target.closest('#admin-panel-modal');
+        const clickedThemeBtn = e.target.closest('.theme-toggle') || e.target.closest('.dropdown-btn') || e.target.closest('.dropdown-content') || e.target.closest('.profile-btn') || e.target.closest('.profile-dropdown');
+        
+        if (!clickedCard && !clickedModal && !clickedSidebar && !clickedForm && !clickedThemeBtn) {
+            resetAllCards();
+        }
+    });
   </script>
+  <!-- Login System Overlay -->
+  <div id="login-overlay" style="display:flex;">
+    <form class="login-card" method="POST" action="javascript:void(0);" onsubmit="submitLogin(event)" autocomplete="on">
+        <h2 class="login-title">Pediatric Handover</h2>
+        <div class="login-subtitle">Patient Management</div>
+        <div id="login-error-msg" class="login-error">Invalid username or password.</div>
+        
+        <div class="login-group">
+            <label for="login-username">Username</label>
+            <input type="text" id="login-username" name="username" class="login-input" placeholder="enter username" autocomplete="username" required>
+        </div>
+        
+        <div class="login-group">
+            <label for="login-password">Password</label>
+            <input type="password" id="login-password" name="password" class="login-input" placeholder="••••••••" autocomplete="current-password" required>
+        </div>
+        
+        <div style="text-align: right; margin-top: -10px;">
+            <a href="#" onclick="showForgotPasswordAlert(event)" style="color: #94a3b8; font-size: 12px; text-decoration: none;">Forgot password?</a>
+        </div>
+        
+        <button type="submit" id="login-submit-btn" class="login-btn">Sign In</button>
+    </form>
+  </div>
+
+  <!-- Profile Settings Modal -->
+  <div id="profile-settings-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:9000; align-items:center; justify-content:center; color:var(--text);">
+    <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:12px; padding:25px; width:100%; max-width:400px; box-shadow:0 10px 25px rgba(0,0,0,0.3); display:flex; flex-direction:column; gap:15px;">
+        <h3 style="margin:0; font-size:16px; border-bottom:1px solid var(--border); padding-bottom:10px;">Update Profile</h3>
+        
+        <div style="display:flex; flex-direction:column; gap:4px;">
+            <label style="font-size:11px; font-weight:600; color:var(--box-gray-text);">USERNAME</label>
+            <input type="text" id="profile-new-username" style="background:var(--box-gray-bg); border:1px solid var(--box-gray-border); padding:8px 10px; border-radius:6px; color:var(--text); outline:none;">
+        </div>
+        
+        <div style="display:flex; flex-direction:column; gap:4px;">
+            <label style="font-size:11px; font-weight:600; color:var(--box-gray-text);">NEW PASSWORD</label>
+            <input type="password" id="profile-new-password" placeholder="Leave blank to keep current" style="background:var(--box-gray-bg); border:1px solid var(--box-gray-border); padding:8px 10px; border-radius:6px; color:var(--text); outline:none;">
+        </div>
+        
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px;">
+            <button onclick="closeProfileSettings()" style="background:none; border:1px solid var(--border); color:var(--text); padding:8px 14px; border-radius:6px; cursor:pointer;">Cancel</button>
+            <button onclick="saveProfileSettings()" style="background:#3b82f6; border:none; color:white; padding:8px 14px; border-radius:6px; cursor:pointer; font-weight:600;">Save Changes</button>
+        </div>
+    </div>
+  </div>
+
+  <!-- Admin User Management Panel Modal -->
+  <div id="admin-panel-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:9000; align-items:center; justify-content:center; color:var(--text);">
+    <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:12px; padding:25px; width:100%; max-width:450px; box-shadow:0 10px 25px rgba(0,0,0,0.3); display:flex; flex-direction:column; gap:15px;">
+        <h3 style="margin:0; font-size:16px; border-bottom:1px solid var(--border); padding-bottom:10px;">Admin Panel</h3>
+        
+        <!-- Batch Reset Section -->
+        <div style="background:rgba(239, 68, 68, 0.05); border:1px solid rgba(239, 68, 68, 0.2); padding:15px; border-radius:8px; display:flex; flex-direction:column; gap:8px;">
+            <span style="font-weight:700; font-size:12px; color:#ef4444; text-transform:uppercase;">Intern Batch Management</span>
+            <p style="margin:0; font-size:11px; color:var(--box-gray-text); line-height:1.4;">
+                This resets all intern login accounts (intern1 - intern4) back to the stored shared-account credential. Active custom names set by interns will be deleted.
+            </p>
+            <button onclick="resetInternAccounts()" style="background:#ef4444; color:white; border:none; padding:10px; border-radius:6px; cursor:pointer; font-weight:700; font-size:12px; margin-top:5px; text-transform:uppercase; letter-spacing:0.5px;">Reset Intern Accounts</button>
+        </div>
+        
+        <!-- Close Admin Panel button -->
+        <div style="display:flex; justify-content:flex-end; margin-top:5px;">
+            <button onclick="closeAdminPanel()" style="background:none; border:1px solid var(--border); color:var(--text); padding:8px 14px; border-radius:6px; cursor:pointer; font-weight:600;">Close</button>
+        </div>
+    </div>
+  </div>
 </body>
 </html>
