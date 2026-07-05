@@ -1929,6 +1929,47 @@ function getDisplayAge(p) {
     // --- LOGGING UTILS ---
     let historySortOrder = 'newest'; // Global sort order: 'newest' or 'oldest'
 
+    function splitLogHeader(datePart) {
+        const header = String(datePart || '').replace(/\s+/g, ' ').trim();
+        const dashIdx = header.lastIndexOf(' - ');
+        if (dashIdx !== -1) {
+            return {
+                dateAndDoa: header.substring(0, dashIdx).trim(),
+                userPart: header.substring(dashIdx).trim()
+            };
+        }
+
+        const looseMatch = header.match(/^(.+?\d{2}:\d{2}(?:\s*\([^)]*\))?)\s*[-–—]?\s+(.+)$/);
+        if (looseMatch) {
+            const possibleUser = looseMatch[2].trim().replace(/^[-–—]\s*/, '');
+            if (/^\(?\d+(?:st|nd|rd|th)\s+DOA\)?$/i.test(possibleUser)) {
+                return { dateAndDoa: header, userPart: '' };
+            }
+            return {
+                dateAndDoa: looseMatch[1].trim(),
+                userPart: `- ${possibleUser}`
+            };
+        }
+
+        return { dateAndDoa: header, userPart: '' };
+    }
+
+    function normalizeLogHeaderForStorage(headerText) {
+        const { dateAndDoa, userPart } = splitLogHeader(headerText);
+        return userPart ? `${dateAndDoa} ${userPart}` : dateAndDoa;
+    }
+
+    function getLogHeaderForStorage(historyDateEl) {
+        if (!historyDateEl) return '';
+        const dateLabel = historyDateEl.querySelector('.history-date-label') || historyDateEl.querySelector('[data-original-label]');
+        const userLabel = historyDateEl.querySelector('.history-user-label');
+        const dateAndDoa = dateLabel ? (dateLabel.dataset.originalLabel || dateLabel.textContent || '').trim() : '';
+        const userPart = userLabel ? (userLabel.textContent || '').trim() : '';
+
+        if (dateAndDoa) return userPart ? `${dateAndDoa} ${userPart}` : dateAndDoa;
+        return normalizeLogHeaderForStorage(historyDateEl.innerText || historyDateEl.textContent || '');
+    }
+
     function formatLogsToHtml(logsStr, patientId, limitToLast3 = false, allowEdit = false, sortOrder = 'newest') {
         if (!logsStr || (Array.isArray(logsStr) && logsStr.length === 0)) {
             return allowEdit ? '' : '<div style="font-size:12px; color:#888; font-style:italic; padding-left:5px;">No logs</div>';
@@ -1961,15 +2002,9 @@ function getDisplayAge(p) {
             const logIdAttr = item.id ? `data-log-id="${escapeAttr(item.id)}"` : '';
             
             if(body) {
-                const dashIdx = datePart.lastIndexOf(' - ');
-                let dateAndDoa = datePart;
-                let userPart = '';
-                if (dashIdx !== -1) {
-                    dateAndDoa = datePart.substring(0, dashIdx).trim();
-                    userPart = datePart.substring(dashIdx).trim();
-                }
-                const clickableDate = `<span style="cursor:pointer; transition: color 0.2s;" title="Click to copy log" data-original-label="${escapeAttr(dateAndDoa)}" onclick="copyLogText(this)">${escapeHtml(dateAndDoa)}</span>`;
-                const userSpan = userPart ? `<span style="color:var(--text-secondary); opacity:0.75; font-weight:normal; font-size:12px; margin-left:4px;">${escapeHtml(userPart)}</span>` : '';
+                const { dateAndDoa, userPart } = splitLogHeader(datePart);
+                const clickableDate = `<span class="history-date-label" style="cursor:pointer; transition: color 0.2s;" title="Click to copy log" data-original-label="${escapeAttr(dateAndDoa)}" onclick="copyLogText(this)">${escapeHtml(dateAndDoa)}</span>`;
+                const userSpan = userPart ? `<span class="history-user-label" style="color:var(--text-secondary); opacity:0.75; font-weight:normal; font-size:12px; margin-left:4px;">${escapeHtml(userPart)}</span>` : '';
                 
                 if (allowEdit) {
                     html += `<li class="history-item editable-item" ${logIdAttr}>
@@ -2075,7 +2110,7 @@ async function saveLogsFromDom(patientId, element) {
     let logEntries = [];
     
     items.forEach(li => {
-        const dateText = li.querySelector('.history-date').innerText.trim();
+        const dateText = getLogHeaderForStorage(li.querySelector('.history-date'));
         const bodyText = li.querySelector('.history-text').innerText.trim();
         if (dateText && bodyText) { 
             logEntries.push(`• ${dateText}\n ${bodyText}\n\n`); 
@@ -2106,7 +2141,7 @@ async function deleteLogItem(btn, patientId) {
     let logEntries = [];
     
     items.forEach(item => {
-        const dateText = item.querySelector('.history-date').innerText.trim();
+        const dateText = getLogHeaderForStorage(item.querySelector('.history-date'));
         const bodyText = item.querySelector('.history-text').innerText.trim();
         if (dateText && bodyText) { 
             logEntries.push(`• ${dateText}\n ${bodyText}\n\n`); 
