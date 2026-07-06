@@ -6568,7 +6568,7 @@ async function generatePrintOnly(patientId) {
 }
 
 async function getRoundNotePdfTemplateBytes() {
-    const remoteUrl = 'https://raw.githubusercontent.com/nuhadwrk/admission/main/Roundnote.pdf';
+    const remoteUrl = 'https://raw.githubusercontent.com/nuhadwrk/admission/main/Roundnotev2.pdf?v=20260707';
     const response = await fetch(remoteUrl, { cache: 'no-store' });
     if (!response.ok) throw new Error(`Round note PDF fetch failed: ${response.status}`);
     return await response.arrayBuffer();
@@ -6583,12 +6583,17 @@ async function generateRoundNotePdf(patient, rawNoteText, targetWindow) {
     const form = pdfDoc.getForm();
 
     const hospNo = patient.id || '';
+    const wardText = patient.ward || '';
     const headerText = `${formatTimestamp(Date.now())}\n${calculateDaysAdmitted(patient.doa)}`;
     const noteText = (rawNoteText || '').trim();
     const noteChunks = splitRoundNoteText(noteText);
     const fieldMap = {
         date: headerText,
         ID: hospNo,
+        nid: patient.nid || '',
+        ward: wardText,
+        bed: wardText === 'NICU' ? '' : (patient.bed || ''),
+        name: patient.name || '',
         notes1: noteChunks[0] || '',
         notes2: noteChunks[1] || '',
         notes3: noteChunks[2] || '',
@@ -6631,7 +6636,7 @@ async function generateRoundNotePdf(patient, rawNoteText, targetWindow) {
 
 function splitRoundNoteText(text) {
     const maxCharsPerLine = 82;
-    const maxLinesPerPage = 42;
+    const linesPerPage = [41, 44, 41, 44];
     const lines = [];
 
     String(text || '').split('\n').forEach(line => {
@@ -6652,8 +6657,11 @@ function splitRoundNoteText(text) {
     });
 
     const chunks = [];
-    for (let i = 0; i < 4; i++) {
-        chunks.push(lines.slice(i * maxLinesPerPage, (i + 1) * maxLinesPerPage).join('\n'));
+    let startLine = 0;
+    for (let i = 0; i < linesPerPage.length; i++) {
+        const endLine = startLine + linesPerPage[i];
+        chunks.push(lines.slice(startLine, endLine).join('\n'));
+        startLine = endLine;
     }
     return chunks;
 }
