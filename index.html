@@ -1843,18 +1843,19 @@ function getDisplayAge(p) {
     return p.age || '';
 }
   function getLiveCGA(p) {
-    // We need GA Weeks, DOB, and DOT to calculate
+    // CGA uses calendar days from DOB; exact birth time is not needed.
     const gaWeeks = parseInt(p.gaWeeks) || 0;
     const gaDays = parseInt(p.gaDays) || 0;
     
-    if (gaWeeks > 0 && p.dob && p.dot) {
+    if (gaWeeks > 0 && p.dob) {
         try {
-            const birthDate = new Date(`${p.dob}T${p.dot}:00`);
+            const birthDate = new Date(`${p.dob}T00:00:00`);
             const now = new Date();
             
             if (!isNaN(birthDate.getTime())) {
-                // Calculate chronological age in days
-                const chronoDays = Math.floor((now - birthDate) / (1000 * 60 * 60 * 24));
+                birthDate.setHours(0, 0, 0, 0);
+                now.setHours(0, 0, 0, 0);
+                const chronoDays = Math.max(0, Math.floor((now - birthDate) / 86400000));
                 
                 // Add Birth GA + Chrono Age
                 const totalGADays = (gaWeeks * 7) + gaDays;
@@ -6689,6 +6690,11 @@ function splitRoundNoteText(text) {
 
                 if (!doc.exists) {
                     batch.set(docRef, data);
+                } else if (account.isIntern) {
+                    batch.update(docRef, {
+                        role: account.role,
+                        isIntern: true
+                    });
                 } else {
                     batch.update(docRef, data);
                 }
@@ -6697,6 +6703,26 @@ function splitRoundNoteText(text) {
         } catch (e) {
             console.error("Failed to sync shared accounts:", e);
         }
+    }
+
+    const firebaseLoginMap = {
+        nuhad: 'nuhad.opd@gmail.com',
+        aisha: 'aishath.shauzab@hmh.mv',
+        lamha: 'lamha@hmh.mv',
+        samha: 'aminath.samha@hmh.mv',
+        waafira: 'aminath.waafira@hmh.mv',
+        yumna: 'aishath.yumna@hmh.mv',
+        zahura: 'fathimath.zahura@hmh.mv',
+        haura: 'mariyam.haura@hmh.mv',
+        nashid: 'dr.nuhadh.nashid@hmh.mv',
+        shuhurath: 'shuhurath.abdullah@hmh.mv'
+    };
+
+    function getFirebaseLoginEmail(username) {
+        const clean = String(username || '').trim().toLowerCase();
+        if (firebaseLoginMap[clean]) return firebaseLoginMap[clean];
+        if (clean.includes('@')) return clean;
+        return null;
     }
 
     async function showForgotPasswordAlert(e) {
@@ -6710,11 +6736,12 @@ function splitRoundNoteText(text) {
             return;
         }
         
-        // 1. Check if the user is nuhad or if they typed the admin email directly
-        if (username === 'nuhad' || username === 'nuhad.opd@gmail.com') {
+        // 1. Check known Firebase Auth doctor/admin short usernames and direct emails
+        const mappedEmail = getFirebaseLoginEmail(username);
+        if (mappedEmail) {
             try {
-                await firebase.auth().sendPasswordResetEmail('nuhad.opd@gmail.com');
-                alert("A password reset link has been sent to nuhad.opd@gmail.com. Please check your inbox.");
+                await firebase.auth().sendPasswordResetEmail(mappedEmail);
+                alert(`A password reset link has been sent to ${mappedEmail}. Please check your inbox.`);
             } catch(err) {
                 alert("Error sending password reset email: " + err.message);
             }
@@ -6736,17 +6763,7 @@ function splitRoundNoteText(text) {
             console.warn("Firestore lookup failed for forgot password email mapping:", err);
         }
         
-        // 3. Fallback: If they entered a direct email address
-        if (username.includes('@')) {
-            try {
-                await firebase.auth().sendPasswordResetEmail(username);
-                alert(`A password reset link has been sent to ${username}. Please check your inbox.`);
-            } catch(err) {
-                alert("Error sending password reset email: " + err.message);
-            }
-        } else {
-            alert("Please contact the Admin to reset your password.");
-        }
+        alert("Please contact the Admin to reset your password.");
     }
 
     async function submitLogin(e) {
@@ -6774,21 +6791,8 @@ function splitRoundNoteText(text) {
         let loginEmail = null;
         let mappedUsername = username;
         
-        const firebaseLoginMap = {
-            nuhad: 'nuhad.opd@gmail.com',
-            aisha: 'aishath.shauzab@hmh.mv',
-            lamha: 'lamha@hmh.mv',
-            samha: 'aminath.samha@hmh.mv',
-            waafira: 'aminath.waafira@hmh.mv',
-            yumna: 'aishath.yumna@hmh.mv',
-            zahura: 'fathimath.zahura@hmh.mv',
-            haura: 'mariyam.haura@hmh.mv',
-            nashid: 'dr.nuhadh.nashid@hmh.mv',
-            shuhurath: 'shuhurath.abdullah@hmh.mv'
-        };
-
-        if (firebaseLoginMap[username]) {
-            loginEmail = firebaseLoginMap[username];
+        if (getFirebaseLoginEmail(username) && !username.includes('@')) {
+            loginEmail = getFirebaseLoginEmail(username);
             mappedUsername = username;
         } else if (username.includes('@')) {
             loginEmail = username;
