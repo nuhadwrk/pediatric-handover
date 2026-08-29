@@ -1020,7 +1020,7 @@
     
     // Throttles default accounts population checks to run once a week
     function runDefaultUsersMaintenance({ force = false } = {}) {
-      const key = 'defaultUsersMaintenanceAt';
+      const key = 'defaultUsersMaintenanceAt_v3';
       const lastRun = Number(localStorage.getItem(key) || 0);
       const oneWeek = 7 * 24 * 60 * 60 * 1000;
 
@@ -1752,6 +1752,18 @@
     let activeUnsub = null;
     let dischargeUnsub = null;
     const activeWards = ["ER","PW","GW","MW","SW","PVT","ICU","NICU"];
+    const INTERN_ACCOUNTS = [
+        { id: 'intern1_doc', username: 'intern1', passwordHash: '313cb641d368cc72ff0c889de5a888d8226737521daec194b495f546622a5533', role: 'write', isIntern: true },
+        { id: 'intern2_doc', username: 'intern2', passwordHash: '7657558bfc37c17a5c250a8cb4544c6b7e13e9c12e7a0a19e4983c783f73c90d', role: 'write', isIntern: true },
+        { id: 'intern3_doc', username: 'intern3', passwordHash: 'ad5f9e2590af0ef70276f5d76f2ac3d33297f68a880cd8cee1c11c66fceb91cc', role: 'write', isIntern: true },
+        { id: 'intern4_doc', username: 'intern4', passwordHash: '0affbb3bfdcf03d967ad93f3cbbf1cb53e35f4abcd9989337ed6063b9b8ab07c', role: 'write', isIntern: true },
+        { id: 'intern5_doc', username: 'intern5', passwordHash: '9f82696631c9a2a377de7bebcbaeb9d82619875cac25451c2dbbbe81719afba0', role: 'write', isIntern: true },
+        { id: 'intern6_doc', username: 'intern6', passwordHash: '007578449048c72b2b2ab1ad09f536089e0fbbadb823dea9d58e808bca487b00', role: 'write', isIntern: true },
+        { id: 'intern7_doc', username: 'intern7', passwordHash: 'c156dca8a8f29e369fab094fa8a7a229a93959f9b67833cf7ebe6ea822d03ccf', role: 'write', isIntern: true },
+        { id: 'intern8_doc', username: 'intern8', passwordHash: 'ec167958f2e5d60bde1f594c0e05fcea590b87f88624fbbbb02eea69997f2803', role: 'write', isIntern: true },
+        { id: 'intern9_doc', username: 'intern9', passwordHash: '11f0b364eed8147217a7527721855183dcb324bfacd40d0536b6697b411f0816', role: 'write', isIntern: true },
+        { id: 'intern10_doc', username: 'intern10', passwordHash: 'b5291089cb5f12dc2995eabe05a95412435f70f5a8a5603b1ccb8a93e969b7a7', role: 'write', isIntern: true }
+    ];
 
     // --- CONFIGURATION ---
     const PDF_URL = 'https://raw.githubusercontent.com/nuhadwrk/admission/main/Admission.pdf';
@@ -6679,10 +6691,7 @@ function splitRoundNoteText(text) {
             const sharedAccounts = [
                 { id: 'hmhpd_doc', username: 'hmhpd', passwordHash: '589a005e92bc1753bf81da678810486e8003cfe547e6c0f079ab5d02eaec375b', role: 'readonly', isIntern: false },
                 { id: 'gmo_doc', username: 'gmo', passwordHash: 'e1efb57e36fd866343e9382c6011a6a6ca88bde8d17a2a925995cd3f202b23f0', role: 'readonly-neonates', isIntern: false },
-                { id: 'intern1_doc', username: 'intern1', passwordHash: '313cb641d368cc72ff0c889de5a888d8226737521daec194b495f546622a5533', role: 'write', isIntern: true },
-                { id: 'intern2_doc', username: 'intern2', passwordHash: '7657558bfc37c17a5c250a8cb4544c6b7e13e9c12e7a0a19e4983c783f73c90d', role: 'write', isIntern: true },
-                { id: 'intern3_doc', username: 'intern3', passwordHash: 'ad5f9e2590af0ef70276f5d76f2ac3d33297f68a880cd8cee1c11c66fceb91cc', role: 'write', isIntern: true },
-                { id: 'intern4_doc', username: 'intern4', passwordHash: '0affbb3bfdcf03d967ad93f3cbbf1cb53e35f4abcd9989337ed6063b9b8ab07c', role: 'write', isIntern: true }
+                ...INTERN_ACCOUNTS
             ];
 
             const batch = db.batch();
@@ -6699,10 +6708,18 @@ function splitRoundNoteText(text) {
                 if (!doc.exists) {
                     batch.set(docRef, data);
                 } else if (account.isIntern) {
-                    batch.update(docRef, {
+                    const currentUsername = String(doc.data().username || '').trim().toLowerCase();
+                    const updates = {
                         role: account.role,
                         isIntern: true
-                    });
+                    };
+                    // Unassigned accounts receive the current default password.
+                    // Renamed/active accounts keep their chosen credentials until individually reset.
+                    if (!currentUsername || currentUsername === account.username) {
+                        updates.username = account.username;
+                        updates.passwordHash = account.passwordHash;
+                    }
+                    batch.update(docRef, updates);
                 } else {
                     batch.update(docRef, data);
                 }
@@ -7071,7 +7088,10 @@ function splitRoundNoteText(text) {
 
     function openAdminPanel() {
         const modal = document.getElementById('admin-panel-modal');
-        if (modal) modal.style.display = 'flex';
+        if (modal) {
+            renderInternAccountControls();
+            modal.style.display = 'flex';
+        }
         
         // Hide profile dropdown
         const d = document.getElementById('profileDropdown');
@@ -7083,36 +7103,74 @@ function splitRoundNoteText(text) {
         if (modal) modal.style.display = 'none';
     }
 
-    async function resetInternAccounts() {
-        if (!confirm("Reset all intern accounts back to the stored shared-account credential?")) {
+    async function renderInternAccountControls() {
+        const container = document.getElementById('intern-account-list');
+        if (!container) return;
+
+        container.innerHTML = '<div style="grid-column:1/-1; font-size:11px; color:var(--text-secondary); padding:8px;">Loading accounts...</div>';
+
+        try {
+            const accountDocs = await Promise.all(
+                INTERN_ACCOUNTS.map(account => db.collection('users').doc(account.id).get())
+            );
+            container.innerHTML = '';
+
+            INTERN_ACCOUNTS.forEach((account, index) => {
+                const doc = accountDocs[index];
+                const activeUsername = doc.exists && doc.data().username
+                    ? String(doc.data().username).trim()
+                    : account.username;
+                const isAssigned = activeUsername.toLowerCase() !== account.username;
+
+                const row = document.createElement('div');
+                row.style = 'display:flex; align-items:center; justify-content:space-between; gap:12px; padding:9px 10px; border:1px solid var(--border); border-radius:6px; background:var(--bg);';
+
+                const identity = document.createElement('div');
+                identity.style = 'min-width:0; display:flex; flex-direction:column; gap:2px;';
+
+                const accountName = document.createElement('span');
+                accountName.style = 'font-size:12px; font-weight:700;';
+                accountName.textContent = account.username;
+
+                const status = document.createElement('span');
+                status.style = `font-size:10px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:${isAssigned ? '#28a745' : 'var(--text-secondary)'};`;
+                status.textContent = isAssigned ? `Active: ${activeUsername}` : 'Available';
+
+                const resetButton = document.createElement('button');
+                resetButton.type = 'button';
+                resetButton.style = 'background:#ef4444; color:white; border:none; padding:6px 12px; border-radius:5px; cursor:pointer; font-weight:700; font-size:11px; flex-shrink:0;';
+                resetButton.textContent = 'Reset';
+                resetButton.onclick = () => resetInternAccount(index);
+
+                identity.append(accountName, status);
+                row.append(identity, resetButton);
+                container.appendChild(row);
+            });
+        } catch (e) {
+            container.innerHTML = '<div style="grid-column:1/-1; font-size:11px; color:#ef4444; padding:8px;">Unable to load account status.</div>';
+        }
+    }
+
+    async function resetInternAccount(index) {
+        const account = INTERN_ACCOUNTS[index];
+        if (!account) return;
+
+        if (!confirm(`Reset ${account.username}? This restores the username to ${account.username} and password to 123123.`)) {
             return;
         }
         
         try {
-            const batch = db.batch();
-            const interns = [
-                { id: 'intern1_doc', username: 'intern1', passwordHash: '313cb641d368cc72ff0c889de5a888d8226737521daec194b495f546622a5533' },
-                { id: 'intern2_doc', username: 'intern2', passwordHash: '7657558bfc37c17a5c250a8cb4544c6b7e13e9c12e7a0a19e4983c783f73c90d' },
-                { id: 'intern3_doc', username: 'intern3', passwordHash: 'ad5f9e2590af0ef70276f5d76f2ac3d33297f68a880cd8cee1c11c66fceb91cc' },
-                { id: 'intern4_doc', username: 'intern4', passwordHash: '0affbb3bfdcf03d967ad93f3cbbf1cb53e35f4abcd9989337ed6063b9b8ab07c' }
-            ];
-            
-            for (const account of interns) {
-                const docRef = db.collection('users').doc(account.id);
-                batch.set(docRef, {
-                    username: account.username,
-                    passwordHash: account.passwordHash,
-                    role: 'write',
-                    isIntern: true
-                });
-            }
-            
-            await batch.commit();
-            alert("Intern accounts have been reset successfully!");
-            closeAdminPanel();
+            await db.collection('users').doc(account.id).set({
+                username: account.username,
+                passwordHash: account.passwordHash,
+                role: account.role,
+                isIntern: true
+            });
+            alert(`${account.username} has been reset successfully.`);
+            await renderInternAccountControls();
             
         } catch(e) {
-            alert("Error resetting intern accounts: " + e.message);
+            alert(`Error resetting ${account.username}: ` + e.message);
         }
     }
 
@@ -7229,13 +7287,10 @@ function splitRoundNoteText(text) {
     <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:12px; padding:25px; width:100%; max-width:450px; box-shadow:0 10px 25px rgba(0,0,0,0.3); display:flex; flex-direction:column; gap:15px;">
         <h3 style="margin:0; font-size:16px; border-bottom:1px solid var(--border); padding-bottom:10px;">Admin Panel</h3>
         
-        <!-- Batch Reset Section -->
+        <!-- Individual Intern Reset Section -->
         <div style="background:rgba(239, 68, 68, 0.05); border:1px solid rgba(239, 68, 68, 0.2); padding:15px; border-radius:8px; display:flex; flex-direction:column; gap:8px;">
-            <span style="font-weight:700; font-size:12px; color:#ef4444; text-transform:uppercase;">Intern Batch Management</span>
-            <p style="margin:0; font-size:11px; color:var(--box-gray-text); line-height:1.4;">
-                This resets all intern login accounts (intern1 - intern4) back to the stored shared-account credential. Active custom names set by interns will be deleted.
-            </p>
-            <button onclick="resetInternAccounts()" style="background:#ef4444; color:white; border:none; padding:10px; border-radius:6px; cursor:pointer; font-weight:700; font-size:12px; margin-top:5px; text-transform:uppercase; letter-spacing:0.5px;">Reset Intern Accounts</button>
+            <span style="font-weight:700; font-size:12px; color:#ef4444; text-transform:uppercase;">Intern Account Management</span>
+            <div id="intern-account-list" style="display:grid; grid-template-columns:1fr 1fr; gap:7px; max-height:300px; overflow-y:auto; margin-top:5px;"></div>
         </div>
         
         <!-- Close Admin Panel button -->
