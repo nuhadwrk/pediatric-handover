@@ -1038,6 +1038,11 @@
 </head>
 <body>
   <h1>Pediatric Handover</h1>
+
+  <div id="intern-credentials-reminder" style="display:none; max-width:900px; margin:0 auto 15px; padding:11px 14px; border:1px solid #f0ad4e; border-radius:8px; background:#fff3cd; color:#664d03; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap; text-align:center; font-size:13px; font-weight:600;">
+    <span>Please update account with preferred name and password</span>
+    <button type="button" onclick="openProfileSettings()" style="border:none; border-radius:6px; background:#f0ad4e; color:#212529; padding:7px 12px; cursor:pointer; font-size:12px; font-weight:700;">Update Credentials</button>
+  </div>
   
   <div class="top-buttons">
     <button class="btn-teal" onclick="launchAdmissionSystem(true)">Admission</button>
@@ -6945,9 +6950,22 @@ function splitRoundNoteText(text) {
         return clean.charAt(0).toUpperCase() + clean.slice(1);
     }
 
+    function updateInternCredentialsReminder(username) {
+        const reminder = document.getElementById('intern-credentials-reminder');
+        if (!reminder) return;
+
+        const docId = localStorage.getItem('currentUserDocId');
+        const normalizedUsername = String(username || '').trim().toLowerCase();
+        const internAccount = INTERN_ACCOUNTS.find(account => account.id === docId);
+        const isUsingDefaultInternName = !!internAccount && normalizedUsername === internAccount.username;
+
+        reminder.style.display = isUsingDefaultInternName ? 'flex' : 'none';
+    }
+
     function setupProfileDisplay(username, role) {
         document.getElementById('user-profile-container').style.display = 'inline-block';
         document.getElementById('active-user-display').innerText = getDisplayUsername(username);
+        updateInternCredentialsReminder(username);
         
         const adminBtn = document.getElementById('btn-admin-panel');
         if (adminBtn) {
