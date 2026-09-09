@@ -1054,7 +1054,7 @@
         <a href="https://tinyurl.com/dosepedia" target="_blank">Dosage Cal</a>
         <a href="https://vinavi.aasandha.mv/#/dashboard" target="_blank">Vinavi</a>
         <a href="http://radiology.hmh.mv/zfp" target="_blank">Xray</a>
-        <a href="http://dharaka.hmh.mv/Home/LandingScreen?opd=1" target="_blank">Dharaka</a>
+        <a href="http://172.17.50.11/Home/LandingScreen?opd=1" target="_blank">Dharaka</a>
         
         <div style="border-top: 1px solid var(--border); margin: 4px 0;"></div>
         
@@ -3255,7 +3255,7 @@ async function generateDcDocx() {
   function openDharakaSearch(hno) {
       const cleanHno = hno ? hno.trim() : '';
       if (!cleanHno) return;
-      const url = `http://dharaka.hmh.mv/Home/SearchOrder?criteria=HNO&searchValue=${encodeURIComponent(cleanHno)}`;
+      const url = `http://172.17.50.11/Home/SearchOrder?criteria=HNO&searchValue=${encodeURIComponent(cleanHno)}`;
       window.open(url, '_blank');
   }
 
