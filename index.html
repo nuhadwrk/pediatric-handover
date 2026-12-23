@@ -16,9 +16,19 @@
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
 
-  <!-- Firebase - Required immediately for app to function -->
-  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <!-- Fetch dependencies in parallel without blocking the first paint. -->
+  <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js">
+  <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js">
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;display=swap">
+  <script>
+    if (localStorage.getItem('authType') === 'firebase') {
+      const preload = document.createElement('link');
+      preload.rel = 'preload';
+      preload.as = 'script';
+      preload.href = 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js';
+      document.head.appendChild(preload);
+    }
+  </script>
 
   <!-- LAZY LOADED LIBRARIES - Loaded on-demand to improve initial load time:
        - Chart.js: Loaded when opening Labs tab
@@ -30,7 +40,7 @@
   -->
 
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+
     :root {
       --bg: #f4f7fb; --primary: #0066cc; --primary-dark: #004a99; --accent: #2a9d8f; --text: #1d3557;
       --text-accent: #0066cc;
@@ -88,9 +98,9 @@
     }
     * { box-sizing: border-box; font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
     body { margin: 0; padding: 22.8px; background: var(--bg); color: var(--text); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-    @media (min-width: 769px) and (hover: hover) and (pointer: fine) {
+    @media screen and (min-width: 769px) and (hover: hover) and (pointer: fine) {
         body:not(.is-mobile) {
-            zoom: 0.9;
+            zoom: 0.81; /* 90% of the previous desktop scale (0.9) */
         }
     }
     h1 { margin: 0 0 22.8px; text-align: center; font-weight: 700; font-size: 28.5px; }
@@ -462,6 +472,30 @@
     }
 
     /* LOGIN & AUTH STYLES */
+    /* Only the empty, non-interactive layout can appear during restoration. */
+    body[data-restoring] > :not(#handover-shell):not(#session-wait),
+    body[data-restoring] #handover-shell :is(td, #handoverDate, #notesText) {
+        visibility: hidden;
+    }
+    #session-wait { display: none; }
+    body[data-restoring] #session-wait {
+        display: flex;
+        position: fixed;
+        bottom: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        align-items: center;
+        gap: 12px;
+        padding: 10px 16px;
+        border-radius: 12px;
+        background: var(--card-bg);
+        box-shadow: 0 2px 12px #0002;
+        z-index: 11000;
+        visibility: hidden;
+        animation: showSessionWait 0s 2s forwards;
+    }
+    @keyframes showSessionWait { to { visibility: visible; } }
+    #session-wait button { padding: 6px 12px; cursor: pointer; }
     #login-overlay {
         position: fixed;
         inset: 0;
@@ -480,6 +514,9 @@
         border: 1px solid #334155;
         border-radius: 16px;
         padding: 35px 30px;
+        box-sizing: border-box;
+        max-height: 100%;
+        overflow-y: auto;
         width: 100%;
         max-width: 400px;
         box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
@@ -915,9 +952,14 @@
     }
 
     // Load Firebase Auth (for accounts login/settings validation)
+    let authScript;
     async function ensureFirebaseAuth() {
       if (window.firebase && window.firebase.auth) return;
-      await loadScript('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js', null);
+      if (!authScript) {
+        authScript = loadScript('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js', null)
+          .catch(error => { authScript = null; throw error; });
+      }
+      await authScript;
     }
 
     // Defer non-critical startup settle tasks to idle times
@@ -1036,7 +1078,12 @@
     }
   </script>
 </head>
-<body>
+<body data-restoring>
+  <div id="session-wait" role="status">
+    <span>Checking your session…</span>
+    <button type="button" onclick="window.location.reload()">Retry</button>
+  </div>
+  <main id="handover-shell" inert>
   <h1>Pediatric Handover</h1>
 
   <div id="intern-credentials-reminder" style="display:none; max-width:900px; margin:0 auto 15px; padding:11px 14px; border:1px solid #f0ad4e; border-radius:8px; background:#fff3cd; color:#664d03; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap; text-align:center; font-size:13px; font-weight:600;">
@@ -1102,6 +1149,42 @@
   </div>
 
   <div id="wardsContainer"></div>
+  </main>
+  <script>
+    function renderWardLayout() {
+      const container = document.getElementById('wardsContainer');
+      const wards = ["ER","PW","GW","MW","SW","PVT","ICU","NICU","Discharge"];
+      
+      if(container.innerHTML === '') {
+          wards.forEach(w => {
+             const sec = document.createElement('div');
+             sec.id = `section-${w}`;
+             const h = document.createElement('h2');
+             const g = document.createElement('div');
+             
+	             h.className = 'ward-header'; 
+	             h.onclick = () => toggleWard(w);
+	             h.innerText = w === 'Discharge' ? `${w} (Click to load)` : w;
+	             
+	             h.style.background = `var(--${w})`; 
+	             h.id = `header-${w}`;
+             
+             g.className = 'card-grid'; 
+             g.id = `ward-${w}`;
+             
+	             if(w !== 'Discharge') {
+                    g.classList.add('expanded');
+                    h.classList.add('expanded');
+                 }
+             
+             sec.appendChild(h); 
+             sec.appendChild(g); 
+             container.appendChild(sec); 
+          });
+      }
+    }
+    renderWardLayout();
+  </script>
 
   <div id="detailModal" class="modal-overlay">
     <div class="modal-content">
@@ -1723,6 +1806,13 @@
       </div>
     </div>
   </div>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script>
+    if (localStorage.getItem('authType') === 'firebase') {
+        ensureFirebaseAuth().catch(() => { /* Retry when restoring the session. */ });
+    }
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <script>
     // Initialize Firebase
     const firebaseConfig = {
@@ -2233,7 +2323,7 @@ async function deleteLogItem(btn, patientId) {
             if(grouped[w] && grouped[w].length > 0) {
                 const group = document.createElement('optgroup');
                 group.label = w;
-                grouped[w].sort((a,b) => (parseInt(a.bed)||0) - (parseInt(b.bed)||0));
+                grouped[w].sort(comparePatientsByBed);
                 grouped[w].forEach(p => {
                     const opt = document.createElement('option');
                     opt.value = p.docId;
@@ -2622,17 +2712,22 @@ async function generateDcDocx() {
         document.getElementById('login-overlay').style.display = "none";
         setupProfileDisplay(username, role);
         checkMobile();
+        document.getElementById('handover-shell').removeAttribute('inert');
+        document.body.removeAttribute('data-restoring');
         loadSummary();
-        loadPatients();
+        setupRealtimeListeners();
         runAfterStartupSettles(autoCleanup, 15000);
         document.getElementById("handoverDate").innerText = formatDateForDisplay(getLocalISODate());
         fetch(ANCHORS_URL).then(r=>r.json()).then(d=> anchors = d.anchorsByPage || d);
     }
 
-    function watchCurrentCustomUserProfile(docId) {
+    function watchCurrentUserProfile(docId) {
         if (currentUserProfileUnsub) currentUserProfileUnsub();
 
-        currentUserProfileUnsub = db.collection('users').doc(docId).onSnapshot(doc => {
+        currentUserProfileUnsub = db.collection('users').doc(docId).onSnapshot({ includeMetadataChanges: true }, doc => {
+            // Keep the last confirmed name offline, including when the local cache is empty.
+            if (doc.metadata.fromCache || doc.metadata.hasPendingWrites || !checkSession() ||
+                localStorage.getItem('currentUserDocId') !== docId) return;
             if (!doc.exists) {
                 logoutUser();
                 return;
@@ -2655,97 +2750,149 @@ async function generateDcDocx() {
         });
     }
 
+    const sessionKey = 'handoverSession';
+    const workSessionMs = 8 * 60 * 60 * 1000;
+    const idleGraceMs = 5 * 60 * 1000;
+    const activityKey = 'handoverLastActivity';
+    let trackActivityFrom = Infinity;
+    let activeSession = null;
+    let expiryTimer;
+    let signingOut = false;
+
+    function isSharedWardAccount(docId, authType) {
+        return authType === 'custom' && docId === 'hmhpd_doc';
+    }
+
+    function saveLogin(docId, username, role, authType, personal) {
+        localStorage.setItem('currentUserDocId', docId);
+        localStorage.setItem('currentUsername', username);
+        localStorage.setItem('currentUserRole', role);
+        localStorage.setItem('authType', authType);
+        activeSession = JSON.stringify({ docId, authType, personal, startedAt: Date.now() });
+        localStorage.setItem(sessionKey, activeSession);
+        checkSession();
+    }
+
+    function reloadLocked() {
+        document.documentElement.style.visibility = 'hidden';
+        window.location.reload();
+    }
+
+    function checkSession() {
+        if (signingOut || !activeSession) return false;
+        if (localStorage.getItem(sessionKey) !== activeSession) {
+            // Another tab signed out or started a different session.
+            reloadLocked();
+            return false;
+        }
+        clearTimeout(expiryTimer);
+        let session;
+        try { session = JSON.parse(activeSession); } catch { session = null; }
+        if (!session || session.docId !== localStorage.getItem('currentUserDocId') ||
+            session.authType !== localStorage.getItem('authType') ||
+            !Number.isSafeInteger(session.startedAt)) {
+            logoutUser();
+            return false;
+        }
+        if (session.personal === true || isSharedWardAccount(session.docId, session.authType)) return true;
+        const now = Date.now();
+        const shiftEnd = session.startedAt + workSessionMs;
+        // A separate record lets tabs share activity without changing the login identity.
+        let activity;
+        try { activity = JSON.parse(localStorage.getItem(activityKey)); } catch { activity = null; }
+        const lastActive = activity?.session === activeSession &&
+            Number.isSafeInteger(activity.at) && activity.at <= now ? activity.at : 0;
+        const remaining = Math.max(shiftEnd, lastActive + idleGraceMs) - now;
+        if (remaining <= 0 || remaining > workSessionMs) {
+            logoutUser();
+            return false;
+        }
+        trackActivityFrom = Math.max(shiftEnd - idleGraceMs, lastActive + 1000);
+        expiryTimer = setTimeout(checkSession, remaining);
+        return true;
+    }
+
+    function recordWorkActivity(event) {
+        const now = Date.now();
+        if (!event.isTrusted || document.hidden || now < trackActivityFrom) return;
+        // Check the previous deadline first so waking a sleeping device cannot revive a session.
+        if (!checkSession() || now < trackActivityFrom) return;
+        localStorage.setItem(activityKey, JSON.stringify({ session: activeSession, at: now }));
+        trackActivityFrom = now + 1000;
+        // Every tab re-reads the latest activity when its existing timer fires.
+    }
+
+    for (const type of ['pointerdown', 'keydown', 'input', 'wheel', 'touchmove']) {
+        document.addEventListener(type, recordWorkActivity, { capture: true, passive: true });
+    }
+
+    window.addEventListener('storage', event => {
+        if (event.key === sessionKey || event.key === null) checkSession();
+    });
+    window.addEventListener('pageshow', checkSession);
+    window.addEventListener('focus', checkSession);
+    document.addEventListener('visibilitychange', checkSession);
+
     async function bootApp() {
-        // 1. Check if there is a cached session in localStorage for instant restore
-        const sessionDocId = localStorage.getItem('currentUserDocId');
-        const sessionUsername = localStorage.getItem('currentUsername');
-        const sessionRole = localStorage.getItem('currentUserRole');
+        document.getElementById('personal-device').checked = false;
+        activeSession = localStorage.getItem(sessionKey);
+        const docId = localStorage.getItem('currentUserDocId');
+        const username = localStorage.getItem('currentUsername');
+        const role = localStorage.getItem('currentUserRole');
         const authType = localStorage.getItem('authType');
-        
-        if (sessionDocId && sessionUsername && sessionRole && authType) {
-            // Restore app layout instantly from cached credentials
-            startAuthenticatedApp(sessionUsername, sessionRole);
-            
-            // Run default users maintenance check in background (throttled)
+
+        // Preserve existing read-only ward logins from before session timers were introduced.
+        if (!activeSession && isSharedWardAccount(docId, authType) &&
+            username?.trim().toLowerCase() === 'hmhpd' && role === 'readonly') {
+            saveLogin(docId, username, role, authType, false);
+        }
+        if (!activeSession && !docId && !authType) {
+            document.body.removeAttribute('data-restoring');
             runDefaultUsersMaintenance();
-            
-            // Keep custom account identity synchronized while this session is open.
-            if (authType === 'custom') {
-                watchCurrentCustomUserProfile(sessionDocId);
-            } else if (authType === 'firebase') {
-                ensureFirebaseAuth().then(() => {
-                    firebase.auth().onAuthStateChanged(async (user) => {
-                        if (!user) {
-                            logoutUser();
-                        } else {
-                            try {
-                                const roleDoc = await db.collection('users').doc(user.uid).get();
-                                if (roleDoc.exists) {
-                                    const userTheme = roleDoc.data().theme;
-                                    let username = roleDoc.data().username || user.email.split('@')[0];
-                                    if (userTheme && !isLocalOnlyThemeAccount(username)) {
-                                        localStorage.setItem('theme_' + username.toLowerCase(), userTheme);
-                                        document.documentElement.setAttribute('data-theme', userTheme);
-                                    }
-                                }
-                            } catch(err) {}
-                        }
-                    });
-                });
-            }
             return;
         }
-        
-        // 2. Otherwise, ensure default accounts exist and show login overlay
-        document.getElementById('login-overlay').style.display = "flex";
-        localStorage.removeItem('currentUserDocId');
-        localStorage.removeItem('currentUsername');
-        localStorage.removeItem('currentUserRole');
-        localStorage.removeItem('authType');
-        
+        if (!activeSession || !docId || !username || !role ||
+            !['custom', 'firebase'].includes(authType)) return logoutUser();
+        if (!checkSession()) return;
+
+        // Restore once from the unexpired local session. Firebase can finish in parallel.
+        startAuthenticatedApp(username, role);
+        if (authType === 'firebase') {
+            verifyRestoredUser(docId).catch(error => {
+                console.warn('Could not verify the restored account', error);
+                if (checkSession()) logoutUser();
+            });
+        } else {
+            watchCurrentUserProfile(docId);
+        }
+        runDefaultUsersMaintenance();
+    }
+
+    async function verifyRestoredUser(docId) {
         await ensureFirebaseAuth();
-        runDefaultUsersMaintenance(); // Runs once a week in the background.
-        
-        firebase.auth().onAuthStateChanged(async (user) => {
-            if (user) {
-                // Logged in via Firebase Auth (Doctor or Admin)
-                let username = user.email.split('@')[0];
-                let role = user.email === 'nuhad.opd@gmail.com' ? 'admin' : 'write';
-                let userTheme = null;
-                try {
-                    const roleDoc = await db.collection('users').doc(user.uid).get();
-                    if (roleDoc.exists) {
-                        role = roleDoc.data().role;
-                        userTheme = roleDoc.data().theme;
-                        if (roleDoc.data().username) {
-                            username = roleDoc.data().username;
-                        }
-                        if (user.email === 'nuhad.opd@gmail.com' && role !== 'admin') {
-                            role = 'admin';
-                            await db.collection('users').doc(user.uid).update({ role: 'admin' });
-                        }
-                    }
-                } catch(e) {
-                    console.warn("Error fetching role for Firebase user:", e);
-                }
-                localStorage.setItem('currentUserDocId', user.uid);
-                localStorage.setItem('currentUsername', username);
-                localStorage.setItem('currentUserRole', role);
-                localStorage.setItem('authType', 'firebase');
-                if (userTheme && !isLocalOnlyThemeAccount(username)) {
-                    localStorage.setItem('theme_' + username.toLowerCase(), userTheme);
-                    document.documentElement.setAttribute('data-theme', userTheme);
-                }
-                
-                startAuthenticatedApp(username, role);
+        if (!checkSession()) return;
+        let watchingProfile = false;
+        firebase.auth().onAuthStateChanged(user => {
+            if (!checkSession()) return;
+            if (!user || user.uid !== docId) return logoutUser();
+            if (!watchingProfile) {
+                watchCurrentUserProfile(docId);
+                watchingProfile = true;
             }
         });
     }
 
+    function restoreSession() {
+        bootApp().catch(error => {
+            console.warn('Session restore failed', error);
+            document.querySelector('#session-wait span').textContent = 'Could not load your session. Check your connection.';
+        });
+    }
+
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', bootApp, { once: true });
+        document.addEventListener('DOMContentLoaded', restoreSession, { once: true });
     } else {
-        bootApp();
+        restoreSession();
     }
 
     function isLocalOnlyThemeAccount(username) {
@@ -2884,39 +3031,6 @@ async function generateDcDocx() {
       runIdle(preloadNext);
     }
 
-    function loadPatients() {
-      const container = document.getElementById('wardsContainer');
-      const wards = ["ER","PW","GW","MW","SW","PVT","ICU","NICU","Discharge"];
-      
-      if(container.innerHTML === '') {
-          wards.forEach(w => {
-             const sec = document.createElement('div');
-             sec.id = `section-${w}`;
-             const h = document.createElement('h2');
-             const g = document.createElement('div');
-             
-	             h.className = 'ward-header'; 
-	             h.onclick = () => toggleWard(w);
-	             h.innerText = w === 'Discharge' ? `${w} (Click to load)` : `${w} (0)`;
-	             
-	             h.style.background = `var(--${w})`; 
-	             h.id = `header-${w}`;
-             
-             g.className = 'card-grid'; 
-             g.id = `ward-${w}`;
-             
-	             if(w !== 'Discharge') {
-                    g.classList.add('expanded');
-                    h.classList.add('expanded');
-                 }
-             
-             sec.appendChild(h); 
-             sec.appendChild(g); 
-             container.appendChild(sec); 
-          });
-      }
-      setupRealtimeListeners();
-    }
 
     function setupRealtimeListeners() {
         if(activeUnsub) activeUnsub();
@@ -3018,6 +3132,14 @@ async function generateDcDocx() {
         });
     }
 
+    const bedOrder = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+
+    function comparePatientsByBed(a, b) {
+        const order = bedOrder.compare(String(a.bed ?? '').trim(), String(b.bed ?? '').trim());
+        // Keep equal labels in a fixed order across live updates.
+        return order || (a.docId < b.docId ? -1 : a.docId > b.docId ? 1 : 0);
+    }
+
     function placeCardInSortedPosition(card, p, grid) {
         const cards = Array.from(grid.children).filter(existingCard => existingCard !== card);
         let insertBeforeCard = null;
@@ -3029,18 +3151,15 @@ async function generateDcDocx() {
                 return exP && (exP.dischargeTimestamp || exP.timestamp || 0) < myTime;
             });
         } else {
-            const myBed = parseInt(p.bed) || 0;
             insertBeforeCard = cards.find(existingCard => {
                 const exP = localPatients[existingCard.getAttribute('data-id')];
-                return exP && (parseInt(exP.bed) || 0) > myBed;
+                return exP && comparePatientsByBed(p, exP) < 0;
             });
         }
 
-        if (insertBeforeCard) {
-            grid.insertBefore(card, insertBeforeCard);
-        } else {
-            grid.appendChild(card);
-        }
+        const nextCard = insertBeforeCard || null;
+        if (card.parentElement === grid && card.nextElementSibling === nextCard) return;
+        grid.insertBefore(card, nextCard);
     }
 
     function renderCardInCorrectWard(p) {
@@ -3879,7 +3998,7 @@ function printReport(t, wl) {
         const l = Object.values(localPatients).filter(p => p.ward === w);
         if (l.length > 0) {
             txt += `--- ${w} (${l.length}) ---\n`;
-            l.sort((a, b) => (parseInt(a.bed) || 0) - (parseInt(b.bed) || 0));
+            l.sort(comparePatientsByBed);
             l.forEach(p => {
                 txt += `BED ${p.bed}: ${p.name} (${p.age}/${p.sex})\n   Dx: ${p.diagnosis}\n   Plan: ${p.plan}\n\n`;
             });
@@ -3922,7 +4041,7 @@ function printNew() {
             txt += `--- ${ward} (${grouped[ward].length}) ---\n`;
             
             // Sort by Bed
-            grouped[ward].sort((a, b) => (parseInt(a.bed) || 0) - (parseInt(b.bed) || 0));
+            grouped[ward].sort(comparePatientsByBed);
 
             grouped[ward].forEach(p => {
                 // Header
@@ -6706,47 +6825,21 @@ function splitRoundNoteText(text) {
     }
 
     async function initDefaultUsers() {
-        try {
-            const sharedAccounts = [
-                { id: 'hmhpd_doc', username: 'hmhpd', passwordHash: '589a005e92bc1753bf81da678810486e8003cfe547e6c0f079ab5d02eaec375b', role: 'readonly', isIntern: false },
-                { id: 'gmo_doc', username: 'gmo', passwordHash: 'e1efb57e36fd866343e9382c6011a6a6ca88bde8d17a2a925995cd3f202b23f0', role: 'readonly-neonates', isIntern: false },
-                ...INTERN_ACCOUNTS
-            ];
-
-            const batch = db.batch();
-            for (const account of sharedAccounts) {
-                const docRef = db.collection('users').doc(account.id);
-                const doc = await docRef.get();
-                const data = {
-                    username: account.username,
-                    passwordHash: account.passwordHash,
-                    role: account.role,
-                    isIntern: account.isIntern
-                };
-
-                if (!doc.exists) {
-                    batch.set(docRef, data);
-                } else if (account.isIntern) {
-                    const currentUsername = String(doc.data().username || '').trim().toLowerCase();
-                    const updates = {
-                        role: account.role,
-                        isIntern: true
-                    };
-                    // Unassigned accounts receive the current default password.
-                    // Renamed/active accounts keep their chosen credentials until individually reset.
-                    if (!currentUsername || currentUsername === account.username) {
-                        updates.username = account.username;
-                        updates.passwordHash = account.passwordHash;
-                    }
-                    batch.update(docRef, updates);
-                } else {
-                    batch.update(docRef, data);
-                }
-            }
-            await batch.commit();
-        } catch (e) {
-            console.error("Failed to sync shared accounts:", e);
-        }
+        const sharedAccounts = [
+            { id: 'hmhpd_doc', username: 'hmhpd', passwordHash: '589a005e92bc1753bf81da678810486e8003cfe547e6c0f079ab5d02eaec375b', role: 'readonly', isIntern: false },
+            { id: 'gmo_doc', username: 'gmo', passwordHash: 'e1efb57e36fd866343e9382c6011a6a6ca88bde8d17a2a925995cd3f202b23f0', role: 'readonly-neonates', isIntern: false },
+            ...INTERN_ACCOUNTS
+        ];
+        // Read all accounts before writing. Concurrent changes trigger a transaction retry.
+        const refs = sharedAccounts.map(account => db.collection('users').doc(account.id));
+        await db.runTransaction(async transaction => {
+            const profiles = await Promise.all(refs.map(ref => transaction.get(ref)));
+            profiles.forEach((profile, index) => {
+                if (profile.exists) return;
+                const { id, ...defaults } = sharedAccounts[index];
+                transaction.set(refs[index], defaults);
+            });
+        });
     }
 
     const firebaseLoginMap = {
@@ -6819,6 +6912,7 @@ function splitRoundNoteText(text) {
         const submitBtn = document.getElementById('login-submit-btn');
         
         const username = userEl.value.trim().toLowerCase();
+        const personal = document.getElementById('personal-device').checked;
         const password = passEl.value;
         
         if (!username || !password) {
@@ -6834,6 +6928,7 @@ function splitRoundNoteText(text) {
         // 1. Determine if this login maps to a Firebase Auth email
         let loginEmail = null;
         let mappedUsername = username;
+        let userDoc = null;
         
         if (getFirebaseLoginEmail(username) && !username.includes('@')) {
             loginEmail = getFirebaseLoginEmail(username);
@@ -6843,16 +6938,22 @@ function splitRoundNoteText(text) {
         } else {
             // Check Firestore users lookup for linked email
             try {
-                const snap = await db.collection('users').where('username', '==', username).get();
+                const snap = await db.collection('users').where('username', '==', username).get({ source: 'server' });
                 if (!snap.empty) {
-                    const u = snap.docs[0].data();
+                    userDoc = snap.docs[0];
+                    const u = userDoc.data();
                     if (u.email && u.email.trim().includes('@')) {
                         loginEmail = u.email.trim();
                         mappedUsername = u.username;
                     }
                 }
             } catch(err) {
-                console.warn("Firestore lookup failed for email mapping check:", err);
+                console.warn("Profile lookup failed:", err);
+                errEl.innerText = "Could not reach the account service. Check your connection and retry.";
+                errEl.style.display = "block";
+                submitBtn.innerText = "Sign In";
+                submitBtn.disabled = false;
+                return;
             }
         }
         
@@ -6863,31 +6964,24 @@ function splitRoundNoteText(text) {
                 const user = userCredential.user;
                 
                 let role = loginEmail === 'nuhad.opd@gmail.com' ? 'admin' : 'write';
-                const roleDoc = await db.collection('users').doc(user.uid).get();
-                if (roleDoc.exists) {
-                    role = roleDoc.data().role;
-                    if (loginEmail === 'nuhad.opd@gmail.com' && role !== 'admin') {
-                        role = 'admin';
-                        await db.collection('users').doc(user.uid).update({ role: 'admin' });
-                    }
-                    const userTheme = roleDoc.data().theme;
-                    if (userTheme && !isLocalOnlyThemeAccount(mappedUsername)) {
-                        localStorage.setItem('theme_' + mappedUsername.toLowerCase(), userTheme);
-                        document.documentElement.setAttribute('data-theme', userTheme);
-                    }
+                const userRef = db.collection('users').doc(user.uid);
+                const profile = await db.runTransaction(async transaction => {
+                    const doc = await transaction.get(userRef);
+                    if (doc.exists) return doc.data();
+                    const initial = { username: mappedUsername, email: loginEmail, role, isIntern: false };
+                    transaction.set(userRef, initial);
+                    return initial;
+                });
+                mappedUsername = profile.username || mappedUsername;
+                if (role === 'admin' && profile.role !== 'admin') {
+                    await userRef.update({ role });
                 } else {
-                    await db.collection('users').doc(user.uid).set({
-                        username: mappedUsername,
-                        email: loginEmail,
-                        role: role,
-                        isIntern: false
-                    });
+                    role = profile.role || role;
                 }
-                
-                localStorage.setItem('currentUserDocId', user.uid);
-                localStorage.setItem('currentUsername', mappedUsername);
-                localStorage.setItem('currentUserRole', role);
-                localStorage.setItem('authType', 'firebase');
+                if (profile.theme && !isLocalOnlyThemeAccount(mappedUsername)) {
+                    localStorage.setItem('theme_' + mappedUsername.toLowerCase(), profile.theme);
+                }
+                saveLogin(user.uid, mappedUsername, role, 'firebase', personal);
                 
                 userEl.value = "";
                 passEl.value = "";
@@ -6895,6 +6989,7 @@ function splitRoundNoteText(text) {
                 submitBtn.disabled = false;
                 
                 startAuthenticatedApp(mappedUsername, role);
+                watchCurrentUserProfile(user.uid);
             } catch (fbErr) {
                 console.error(fbErr);
                 errEl.innerText = "Invalid username or password.";
@@ -6903,10 +6998,9 @@ function splitRoundNoteText(text) {
                 submitBtn.disabled = false;
             }
         } else {
-            // Custom local Firestore auth check
+            // Reuse the server-confirmed account from the email lookup.
             try {
-                const snap = await db.collection('users').where('username', '==', username).get();
-                if (snap.empty) {
+                if (!userDoc) {
                     errEl.innerText = "Invalid username or password.";
                     errEl.style.display = "block";
                     submitBtn.innerText = "Sign In";
@@ -6914,7 +7008,6 @@ function splitRoundNoteText(text) {
                     return;
                 }
                 
-                const userDoc = snap.docs[0];
                 const u = userDoc.data();
                 
                 const enteredHash = await getPasswordHash(username, password);
@@ -6926,10 +7019,7 @@ function splitRoundNoteText(text) {
                     return;
                 }
                 
-                localStorage.setItem('currentUserDocId', userDoc.id);
-                localStorage.setItem('currentUsername', u.username);
-                localStorage.setItem('currentUserRole', u.role);
-                localStorage.setItem('authType', 'custom');
+                saveLogin(userDoc.id, u.username, u.role, 'custom', personal);
                 
                 if (u.theme && !isLocalOnlyThemeAccount(u.username)) {
                     localStorage.setItem('theme_' + u.username.toLowerCase(), u.theme);
@@ -6942,7 +7032,7 @@ function splitRoundNoteText(text) {
                 submitBtn.disabled = false;
                 
                 startAuthenticatedApp(u.username, u.role);
-                watchCurrentCustomUserProfile(userDoc.id);
+                watchCurrentUserProfile(userDoc.id);
             } catch (e) {
                 console.error(e);
                 errEl.innerText = "Error logging in: " + e.message;
@@ -7016,26 +7106,26 @@ function splitRoundNoteText(text) {
     }
 
     async function logoutUser() {
-        if (currentUserProfileUnsub) {
-            currentUserProfileUnsub();
-            currentUserProfileUnsub = null;
+        if (signingOut) return;
+        signingOut = true;
+        clearTimeout(expiryTimer);
+        if (currentUserProfileUnsub) currentUserProfileUnsub();
+        if (localStorage.getItem(sessionKey) !== activeSession) return reloadLocked();
+
+        document.documentElement.style.visibility = 'hidden';
+        const isFirebase = localStorage.getItem('authType') === 'firebase';
+        for (const key of ['currentUserDocId', 'currentUsername', 'currentUserRole', 'authType', activityKey, sessionKey]) {
+            localStorage.removeItem(key);
         }
-        await ensureFirebaseAuth();
-        firebase.auth().signOut().then(() => {
-            localStorage.removeItem('currentUserDocId');
-            localStorage.removeItem('currentUsername');
-            localStorage.removeItem('currentUserRole');
-            localStorage.removeItem('authType');
-            document.documentElement.setAttribute('data-theme', 'light');
-            window.location.reload();
-        }).catch(() => {
-            localStorage.removeItem('currentUserDocId');
-            localStorage.removeItem('currentUsername');
-            localStorage.removeItem('currentUserRole');
-            localStorage.removeItem('authType');
-            document.documentElement.setAttribute('data-theme', 'light');
-            window.location.reload();
-        });
+        if (isFirebase) {
+            const fallback = setTimeout(reloadLocked, 4000);
+            try {
+                await ensureFirebaseAuth();
+                if (!localStorage.getItem(sessionKey)) await firebase.auth().signOut();
+            } catch (error) { console.warn("Firebase sign-out failed", error); }
+            clearTimeout(fallback);
+        }
+        reloadLocked();
     }
 
     function openProfileSettings() {
@@ -7046,6 +7136,7 @@ function splitRoundNoteText(text) {
         const authType = localStorage.getItem('authType');
         if (usernameInput) {
             usernameInput.value = localStorage.getItem('currentUsername') || '';
+            usernameInput.dataset.originalUsername = usernameInput.value;
             usernameInput.disabled = authType === 'firebase';
         }
         if (passInput) passInput.value = '';
@@ -7095,25 +7186,40 @@ function splitRoundNoteText(text) {
                 return;
             }
             
-            // Check if username is taken by another account (for custom users only)
-            const snap = await db.collection('users').where('username', '==', newUsername).get();
-            if (!snap.empty && snap.docs[0].id !== docId) {
-                alert("Username is already taken.");
+            const originalUsername = usernameInput.dataset.originalUsername;
+            if (!checkSession()) return;
+            if (newUsername !== originalUsername) {
+                if (!newPassword) {
+                    alert("Changing your username requires a new password.");
+                    return;
+                }
+                if (INTERN_ACCOUNTS.some(account => account.username === newUsername)) {
+                    alert("Default intern usernames are reserved for admin resets.");
+                    return;
+                }
+                const matches = await db.collection('users').where('username', '==', newUsername).get({ source: 'server' });
+                if (matches.docs.some(doc => doc.id !== docId)) {
+                    alert("Username is already taken.");
+                    return;
+                }
+            } else if (!newPassword) {
+                closeProfileSettings();
                 return;
             }
-            
-            const updates = { username: newUsername };
-            if (newPassword) {
-                updates.passwordHash = await getPasswordHash(newUsername, newPassword);
-            } else if (newUsername !== localStorage.getItem('currentUsername')) {
-                // If username changed but password didn't, we must rehash the password with the new username as salt!
-                alert("Since you changed your username, you must also set a new password.");
-                return;
-            }
-            
-            await db.collection('users').doc(docId).update(updates);
+
+            const updates = { passwordHash: await getPasswordHash(newUsername, newPassword) };
+            if (newUsername !== originalUsername) updates.username = newUsername;
+            const ref = db.collection('users').doc(docId);
+            await db.runTransaction(async transaction => {
+                const profile = await transaction.get(ref);
+                if (!checkSession() || !profile.exists || profile.data().username !== originalUsername) {
+                    throw new Error("The profile changed on another device. Reopen settings and try again.");
+                }
+                transaction.update(ref, updates);
+            });
+            if (!checkSession()) return;
             localStorage.setItem('currentUsername', newUsername);
-            
+
             alert("Profile updated successfully!");
             closeProfileSettings();
             window.location.reload();
@@ -7189,6 +7295,7 @@ function splitRoundNoteText(text) {
     }
 
     async function resetInternAccount(index) {
+        if (!checkSession() || window.currentUserRole !== 'admin') return;
         const account = INTERN_ACCOUNTS[index];
         if (!account) return;
 
@@ -7202,7 +7309,7 @@ function splitRoundNoteText(text) {
                 passwordHash: account.passwordHash,
                 role: account.role,
                 isIntern: true
-            });
+            }, { merge: true });
             alert(`${account.username} has been reset successfully.`);
             await renderInternAccountControls();
             
@@ -7293,6 +7400,10 @@ function splitRoundNoteText(text) {
             <a href="#" onclick="showForgotPasswordAlert(event)" style="color: #94a3b8; font-size: 12px; text-decoration: none;">Forgot password?</a>
         </div>
         
+        <label style="display:flex;align-items:flex-start;gap:9px;font-size:14px;cursor:pointer;">
+            <input type="checkbox" id="personal-device" autocomplete="off">
+            <span>Keep me signed in</span>
+        </label>
         <button type="submit" id="login-submit-btn" class="login-btn">Sign In</button>
     </form>
   </div>
