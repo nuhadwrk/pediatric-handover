@@ -102,6 +102,14 @@
         body:not(.is-mobile) {
             zoom: 0.81; /* 90% of the previous desktop scale (0.9) */
         }
+        /* Keep patient details at the previous 90% desktop scale. */
+        body:not(.is-mobile) #detailModal {
+            zoom: calc(0.9 / 0.81);
+        }
+        body:not(.is-mobile) #detailModal > .modal-content {
+            max-width: calc(100% - 24px);
+            max-height: calc(100% - 24px);
+        }
     }
     h1 { margin: 0 0 22.8px; text-align: center; font-weight: 700; font-size: 28.5px; }
     
@@ -294,8 +302,10 @@
     .recent-logs-container:hover::-webkit-scrollbar-thumb, .hopi-content:hover::-webkit-scrollbar-thumb { visibility: visible; }
 
     /* EDIT & DELETE STYLES FOR LOGS */
-    .edit-history-link { font-size: 12px; color: var(--text-accent); cursor: pointer; margin-left: auto; margin-right: 10px; font-weight: 600; }
-    .edit-history-link:hover { text-decoration: underline; }
+    .edit-history-link { background: transparent; border: none; min-width: 54px; min-height: 36px; padding: 6px 10px; touch-action: manipulation; font-size: 14px; color: var(--text-accent); cursor: pointer; margin-left: auto; margin-right: 10px; font-weight: 600; }
+    .edit-history-link[aria-pressed="true"] { color: #28a745; }
+    @media (hover: hover) { .edit-history-link:hover { text-decoration: underline; } }
+    @media (pointer: coarse) { .edit-history-link { min-height: 44px; min-width: 60px; font-size: 16px; } }
 
     .history-text[contenteditable="true"]:hover,
     .history-text[contenteditable="true"]:focus {
@@ -326,10 +336,91 @@
     .modal-header { padding: 15px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; background: var(--bg); border-radius: 12px 12px 0 0; flex-shrink: 0; flex-wrap: wrap; gap: 10px; }
     .modal-header h2 { margin: 0; font-size: 20px; }
     .close-modal { background: none; border: none; font-size: 32px; color: var(--text); cursor: pointer; padding: 10px; min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; }
-    .modal-tabs { display: flex; border-bottom: 1px solid var(--border); background: var(--card-bg); padding: 0 20px; overflow-x: auto; flex-shrink: 0; }
+    #detailModal .detail-tab-row {
+        display: flex; flex: none; align-items: center; padding: 0 14px 0 20px;
+        border-bottom: 1px solid var(--border); background: var(--card-bg);
+    }
+    .modal-tabs { display: flex; flex: 1; min-width: 0; overflow-x: auto; }
+    .detail-font-controls { position: relative; flex: none; margin-left: 8px; }
+    #detail-font-toggle {
+        width: 44px; height: 36px; border: 0; border-radius: 9px; cursor: pointer;
+        background: #e5e7eb; color: #4b5563; font-size: 17px; font-weight: 600;
+    }
+    #detail-font-toggle:hover, #detail-font-toggle[aria-expanded="true"] { background: #d1d5db; }
+    #detail-font-panel {
+        position: absolute; right: 0; top: calc(100% + 8px); z-index: 5;
+        background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px;
+        padding: 8px 14px; box-shadow: 0 5px 20px #0002;
+    }
+    #detail-font-panel:not([hidden]) { display: flex; align-items: center; gap: 10px; }
+    #detail-font-panel span { width: 16px; text-align: center; font-size: 12px; font-weight: 600; }
+    #detail-font-panel span:last-child { font-size: 21px; }
+    #detail-font-slider { width: min(176px, 48vw); height: 32px; margin: 0; accent-color: var(--primary); cursor: pointer; }
+    #detail-font-panel::after {
+        content: ""; position: absolute; left: 50%; bottom: 7px;
+        width: 2px; height: 6px; background: var(--text); opacity: .45; pointer-events: none;
+    }
+    #detailModal { --detail-step: 0px; --detail-text: 14px; --detail-label: 12px; --detail-lab: 14px; }
+    #detailModal :is(.sleek-input, .history-text, #img-cap) {
+        font-size: calc(var(--detail-text) + var(--detail-step)); overflow-wrap: anywhere;
+    }
+    #detailModal :is(.sleek-label, .history-date) { font-size: calc(var(--detail-label) + var(--detail-step)); }
+    #detailModal .lab-table { font-size: calc(var(--detail-lab) + var(--detail-step)); }
+    #detailModal .lab-table input { font-size: inherit; }
+    #detailModal .img-caption { font-size: calc(11px + var(--detail-step)); overflow-wrap: anywhere; }
+    @media (hover: none) and (pointer: coarse) {
+        #detailModal { --detail-text: 18px; --detail-label: 14px; --detail-lab: 16px; }
+        #detail-font-toggle { height: 44px; }
+    }
     .tab-btn { padding: 12px 20px; background: none; border: none; font-weight: 600; color: var(--text); opacity: 0.6; cursor: pointer; border-bottom: 3px solid transparent; white-space: nowrap; font-size: 14px; }
     .tab-btn.active { opacity: 1; border-bottom-color: var(--text-accent); color: var(--text-accent); }
     .modal-body { padding: 20px; overflow-y: auto; flex: 1; }
+    /* The mobile page uses a 960px layout viewport. Fit details to the visible area. */
+    html.detail-locked, html.detail-locked body {
+        overflow: hidden;
+        overscroll-behavior: none;
+    }
+    html.detail-locked body {
+        position: fixed;
+        width: 100%;
+        top: var(--detail-page-top);
+        left: var(--detail-page-left);
+    }
+    html.detail-locked #detailModal {
+        top: var(--detail-top, 0px);
+        left: var(--detail-left, 0px);
+        width: var(--detail-width, 100%);
+        height: var(--detail-height, 100%);
+        padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+                 max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+        overflow: hidden;
+        overscroll-behavior: none;
+    }
+    html.detail-locked #detailModal > .modal-content {
+        width: 100%;
+        height: 100%;
+        max-height: 100%;
+        min-height: 0;
+    }
+    html.detail-locked #detailModal .modal-header {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        padding: 8px 14px;
+        gap: 8px;
+    }
+    html.detail-locked #modalTitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    html.detail-locked #detailModal .modal-body {
+        min-height: 0;
+        overscroll-behavior-y: contain;
+        -webkit-overflow-scrolling: touch;
+    }
+    html.detail-locked #detailModal .modal-tabs { overscroll-behavior-x: contain; }
+    html.detail-locked #detailModal.detail-narrow .modal-header { grid-template-columns: 1fr auto; }
+    html.detail-locked #detailModal.detail-narrow .modal-header > div {
+        grid-area: 2 / 1 / 3 / 3;
+        max-width: 100%;
+        overflow-x: auto;
+    }
     .tab-pane { display: none; }
     .tab-pane.active { display: block; animation: fadeIn 0.2s; }
     @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
@@ -360,6 +451,25 @@
     .btn-sm { padding: 6px 12px; border-radius: 4px; border: none; cursor: pointer; background: var(--primary); color: white; font-size: 12px; font-weight: 600; white-space: nowrap; }
     .form-control { width: 100%; padding: 8px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
 
+    #admission-system .admission-missing {
+        border: 1px solid #ec9292 !important;
+        box-shadow: 0 0 0 2px rgba(239, 106, 106, .16) !important;
+    }
+    #admission-reminder {
+        width: min(390px, 92vw); padding: 24px; border-radius: 16px;
+        background: var(--card-bg); color: var(--text); border: 1px solid var(--border);
+        box-shadow: 0 16px 60px #0003;
+    }
+    #admission-reminder::backdrop { background: rgba(15,23,42,.48); }
+    #admission-reminder h3 { margin: 0; font-size: 19px; }
+    #admission-reminder p { margin: 10px 0 22px; font-size: 15px; }
+    #admission-reminder div { display: flex; gap: 10px; flex-wrap: wrap; }
+    #admission-reminder button {
+        flex: 1; white-space: nowrap; border-radius: 9px; padding: 11px 12px;
+        border: 1px solid var(--border); background: transparent; color: inherit;
+        font-weight: 600; cursor: pointer;
+    }
+    #admission-reminder #review-admission { background: var(--primary); color: white; }
     #admission-system { position: fixed; inset: 0; background: var(--bg); z-index: 5000; display: none; flex-direction: column; }
     #adm-header { background: var(--card-bg); padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); height: 50px; color: var(--text); }
     #adm-body { flex: 1; display: flex; overflow: hidden; position: relative; }
@@ -697,7 +807,15 @@
     .dc-selector { font-size: 16px; padding: 5px; min-width: 300px; }
     .dc-header-content { display: flex; align-items: center; gap: 15px; flex-wrap: wrap; flex: 1; }
     .dc-selects { display: flex; gap: 10px; flex-wrap: wrap; }
-    .dc-buttons { display: flex; gap: 5px; }
+    .dc-buttons { display: flex; gap: 5px; flex-wrap: wrap; }
+    #course-generate[aria-busy="true"]::before {
+        content:""; display:inline-block; vertical-align:middle; width:14px; height:14px; margin-right:7px;
+        border:2px solid #afd3d9; border-top-color:#116779; border-radius:50%; animation:course-spin .7s linear infinite;
+    }
+    @keyframes course-spin { to { transform:rotate(360deg); } }
+    #dc-form-container .course-ai [hidden], #dc-form-container .course-ai[hidden] { display:none!important; }
+    #course-key-dialog { background:white; color:#164e63; border:0; padding:0; margin:auto; width:min(420px,94vw); border-radius:14px; }
+    #course-key-dialog::backdrop { background:rgba(13,34,48,.55); }
     .dc-close-btn { display: flex; gap: 10px; }
 
     #dc-body { flex: 1; display: flex; overflow: hidden; position: relative; }
@@ -725,6 +843,33 @@
     .dc-history-text { white-space: pre-wrap; font-size: 14px; }
 
     /* SCOPED STYLES FOR DC TEMPLATE */
+    #dc-form-container .course-ai { font: 13px/1.45 system-ui, sans-serif; color: #334155; }
+    #dc-form-container .course-ai button {
+        font: 600 13px system-ui, sans-serif; cursor: pointer; color: #164e63;
+        border: 1px solid #b6d5df; background: #eef8fa; border-radius: 7px;
+        padding: 7px 11px; margin: 5px 4px 4px 0;
+    }
+    #dc-form-container .course-ai button:disabled { opacity: .55; cursor: default; }
+    #dc-form-container #course-append {
+        background:#075566 !important; border-color:#075566; color:#fff !important;
+        -webkit-text-fill-color:#fff; font-weight:700; padding:9px 14px;
+    }
+    #dc-form-container #course-append:hover:not(:disabled) { background:#033d4b !important; }
+    #dc-form-container #course-append:disabled {
+        background:#e2e8f0 !important; color:#334155 !important; -webkit-text-fill-color:#334155; opacity:1;
+    }
+    #dc-form-container #course-draft-label { color:#173b49 !important; }
+    #dc-form-container #course-draft { color:#111827 !important; background:white !important; }
+    #dc-form-container #course-preview {
+        padding: 10px; border: 1px solid #b6d5df; background: #f4fafc;
+        border-radius: 8px; margin: 6px 0;
+    }
+    #dc-form-container #course-draft {
+        background: white; color: #111827; padding: 8px; margin: 6px 0;
+        font: 15px/1.5 system-ui, sans-serif; min-height: 120px; overflow: auto;
+        border: 1px solid #cbd5e1; border-radius: 5px; resize: vertical;
+    }
+    @media print { .course-ai { display: none !important; } }
     #dc-form-container * { margin: 0; padding: 0; text-indent: 0; }
     #dc-form-container .label-text { font-family: "Times New Roman", serif; font-size: 11pt; font-weight: normal; color: black; }
     #dc-form-container .s5 { font-family: Cambria, serif; font-size: 11pt; color: black; }
@@ -1016,6 +1161,7 @@
         if (!raw) return;
         try {
             const data = JSON.parse(raw);
+            resetAdmissionReview();
             if (data.pdfValues) pdfValues = data.pdfValues;
             if (data.nbValues) nbValues = data.nbValues;
             if (data.currentDraftId) currentDraftId = data.currentDraftId;
@@ -1200,11 +1346,22 @@
 </div>
         <button class="close-modal" onclick="closeModal()">×</button>
       </div>
-      <div class="modal-tabs">
-        <button class="tab-btn active" onclick="switchTab('details')">Details</button>
-        <button class="tab-btn" onclick="switchTab('labs')">Labs</button>
-        <button class="tab-btn" onclick="switchTab('imaging')">X-Rays</button>
-        <button class="tab-btn" onclick="switchTab('history')">Plan History</button>
+      <div class="detail-tab-row">
+        <div class="modal-tabs">
+          <button class="tab-btn active" onclick="switchTab('details')">Details</button>
+          <button class="tab-btn" onclick="switchTab('labs')">Labs</button>
+          <button class="tab-btn" onclick="switchTab('imaging')">X-Rays</button>
+          <button class="tab-btn" onclick="switchTab('history')">Plan History</button>
+        </div>
+        <div class="detail-font-controls">
+          <button type="button" id="detail-font-toggle" aria-label="Adjust text size" title="Adjust text size"
+                  aria-controls="detail-font-panel" aria-expanded="false">Aa</button>
+          <div id="detail-font-panel" hidden>
+            <span aria-hidden="true">A</span>
+            <input id="detail-font-slider" type="range" min="-8" max="8" step="1" value="0" aria-label="Patient text size">
+            <span aria-hidden="true">A</span>
+          </div>
+        </div>
       </div>
       <div class="modal-body">
         <div id="tab-details" class="tab-pane active">
@@ -1260,10 +1417,10 @@
                <button id="history-sort-btn" onclick="toggleHistorySort()" style="padding:4px 10px; font-size:11px; background:var(--primary); color:white; border:none; border-radius:4px; cursor:pointer;">
                  Newest ⬇
                </button>
-               <span class="edit-history-link" id="modal-edit-link" onclick="toggleEditHistory(null, 'modal')">Edit</span>
+               <button type="button" aria-pressed="false" class="edit-history-link" id="modal-edit-link" onclick="toggleEditHistory(null, 'modal')">Edit</button>
              </div>
            </div>
-           <ul class="history-list" id="history-list"></ul>
+           <div id="history-list"></div>
         </div>
       </div>
     </div>
@@ -1283,6 +1440,15 @@
       </div>
     </div>
   </div>
+
+  <dialog id="admission-reminder" aria-labelledby="admission-reminder-title" aria-describedby="admission-reminder-text">
+    <h3 id="admission-reminder-title">Incomplete admission</h3>
+    <p id="admission-reminder-text">Some fields are empty</p>
+    <div>
+      <button type="button" id="review-admission" autofocus>Review fields</button>
+      <button type="button" id="proceed-admission">Proceed anyway</button>
+    </div>
+  </dialog>
 
   <div id="admission-system">
     <div id="adm-header">
@@ -1673,11 +1839,19 @@
        </span>
        <button class="tool-btn" onclick="printOnly()">Print Only</button>
        <button class="tool-btn" id="btn-save-draft" style="background:#17a2b8; color:white; border:none;" onclick="saveAsDraft()">Save Draft</button>
-       <button class="tool-btn" id="btn-save-edits" style="display:none; background:#ffc107; color:black; border:none;" onclick="saveEdits()">Save Edits</button>
-       <button class="tool-btn primary" id="btn-print-add" onclick="saveAndAdd()">Print & Add</button>
+       <button class="tool-btn" id="btn-save-edits" style="display:none; background:#ffc107; color:black; border:none;" onclick="confirmAdmission(saveEdits)">Save Edits</button>
+       <button class="tool-btn primary" id="btn-print-add" onclick="confirmAdmission(saveAndAdd)">Print & Add</button>
     </div>
   </div>
 
+  <dialog id="course-key-dialog" aria-labelledby="course-key-title">
+    <div style="padding:18px;font:15px/1.5 system-ui">
+      <button type="button" style="float:right" class="btn-sleek" onclick="this.closest('dialog').close()">Cancel</button>
+      <strong id="course-key-title">Gemini API key</strong>
+      <p>Use a fresh <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio key</a>. Remember it only on your own browser. Use Clear device key to remove it.</p>
+      Fictional cases only. Generating sends the selected course to Google. Project charges may apply.
+    </div>
+  </dialog>
   <div id="discharge-system">
     <div id="dc-header">
       <div class="dc-header-content">
@@ -1777,7 +1951,22 @@
                           </tr>
                           <tr>
                               <td colspan="1"><span class="label-text">TREATMENT AND HOSPITAL COURSE:</span></td>
-                              <td colspan="7"><textarea id="dc-course" style="min-height:120px;"></textarea></td>
+                              <td colspan="7">
+                                <textarea id="dc-course" style="min-height:120px;"></textarea>
+                                <div class="course-ai" id="course-ai" hidden>
+                                  <button type="button" id="course-generate">Auto generate hospital course</button>
+                                  <button type="button" id="course-device" hidden>Use device key instead</button>
+                                  <button type="button" id="course-forget" hidden>Clear device key</button>
+                                  <button type="button" id="course-cancel" hidden>Cancel</button>
+                                  <span id="course-status" role="status"></span>
+                                  <div id="course-preview" hidden>
+                                    <strong id="course-draft-label">⚠️ Review before adding</strong>
+                                    <textarea id="course-draft" aria-label="Review hospital course draft" spellcheck="false"></textarea>
+                                    <button type="button" id="course-append" disabled>Append below existing text</button>
+                                    <button type="button" id="course-discard">Discard</button>
+                                  </div>
+                                </div>
+                              </td>
                           </tr>
                           
                           <tr><td colspan="8" style="border:none!important; height:10px;"></td></tr>
@@ -1887,7 +2076,7 @@ CRT: <3s
 Abdomen: no organomegaly
 Neonatal reflexes: normal
 Urine and meconium: Passed
-CCHD: Passed, RH:    RF:    `,
+CCHD: Passed, RH:  %     RF:  %`,
 
         neo_measurements: `Birth weight:  
 HC:   cm
@@ -2000,11 +2189,83 @@ function getDisplayAge(p) {
 
     function formatTimestamp(ts) { const d=new Date(ts); return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getFullYear()).slice(-2)} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; }
 
-    // Extract first logged plan from patient logs
-    // Rule: Plan is always the second log entry (after "Admission Record Created")
-    //       OR first entry if no admission record text
+    // Only the labelled second entry after the admission record is editable here.
+    // Keep the timestamp, author, and every subsequent entry byte-for-byte.
+    function admissionAdviceSlot(logs) {
+        if (typeof logs !== 'string') return null;
+        const first = /^\s*•[^\r\n]+\r?\n[ \t]*Admission Record Created\.?\s*(?=•|$)/i.exec(logs);
+        if (!first) return null;
+        const offset = first[0].length;
+        if (offset === logs.length) return {empty:true};
+        const second = /^•[^\r\n]+\r?\n[ \t]*Admission (?:Plan|Advice)\s*:[ \t]*(?:\r?\n)?/i.exec(logs.slice(offset));
+        if (!second) return null;
+        const start = offset + second[0].length;
+        const rest = logs.slice(start);
+        const boundary = rest.search(/^[ \t]*•[ \t]*\d{1,4}[./-]\d{1,2}[./-]\d{1,4}\b/m);
+        const body = (boundary < 0 ? rest : rest.slice(0, boundary)).trimEnd();
+        // If a legacy separator is ambiguous, never consume it as admission advice.
+        if (body.includes('•')) return null;
+        return {start, end:start + body.length, text:body.trim(), prefix:second[0]};
+    }
+
+    function admissionPlanForDisplay(p) {
+        return p.editedAdmissionPlan ?? getFirstLoggedPlan(p.logs);
+    }
+
+    function admissionAdviceSnapshot(p) {
+        const field = p.newbornData ? p.newbornData.Text68 : p.admissionData?.management;
+        const slot = admissionAdviceSlot(p.logs);
+        return {value:String(field ?? '').trim(), text:slot?.text, prefix:slot?.prefix};
+    }
+
+    async function saveAdmissionFields(patientId, updates, original) {
+        const ref = db.collection('patients').doc(patientId);
+        const advice = admissionAdviceSnapshot(updates).value;
+        if (advice === original.value) {
+            // Do not touch the plan fields for demographic or other unrelated edits.
+            const dataKey = updates.newbornData ? 'newbornData' : 'admissionData';
+            const planKey = updates.newbornData ? 'Text68' : 'management';
+            const patch = {...updates};
+            delete patch[dataKey];
+            for (const [key, value] of Object.entries(updates[dataKey])) {
+                if (key !== planKey) patch[dataKey + '.' + key] = value;
+            }
+            return ref.update(patch);
+        }
+        return db.runTransaction(async tx => {
+            const doc = await tx.get(ref);
+            if (!doc.exists) throw new Error('The admission no longer exists.');
+            const latest = doc.data();
+            const current = admissionAdviceSnapshot(latest);
+            if ((current.value !== original.value && current.value !== advice) ||
+                (current.text !== advice && (current.text !== original.text || current.prefix !== original.prefix))) {
+                throw new Error('Admission advice changed elsewhere. Reopen the admission and review it before saving.');
+            }
+            const slot = admissionAdviceSlot(latest.logs);
+            const patch = {...updates};
+            if (slot && !slot.empty) {
+                const suffix = latest.logs.slice(slot.end);
+                const separator = advice && /^[ \t]*•/.test(suffix) ? '\n\n' : '';
+                patch.logs = latest.logs.slice(0, slot.start) + advice + separator + suffix;
+            } else if (slot?.empty && advice) {
+                patch.logs = latest.logs.trimEnd() + '\n\n• ' + formatTimestamp(latest.timestamp || Date.now()) +
+                    '\n Admission Plan:\n' + advice + '\n\n';
+            } else {
+                // No identifiable admission entry. Preserve legacy history in full.
+                patch.editedAdmissionPlan = advice;
+            }
+            if (patch.logs !== undefined) {
+                patch.recentLogs = getRecentLogsFromLegacy(patch.logs);
+                if (latest.editedAdmissionPlan !== undefined) patch.editedAdmissionPlan = firebase.firestore.FieldValue.delete();
+            }
+            tx.update(ref, patch);
+        });
+    }
+
     function getFirstLoggedPlan(logs) {
         if(!logs) return '';
+        const slot = admissionAdviceSlot(logs);
+        if (slot) return slot.text || '';
 
         // Split by bullet points and filter empty
         const entries = logs.split('•').filter(e => e.trim());
@@ -2079,7 +2340,7 @@ function getDisplayAge(p) {
         return normalizeLogHeaderForStorage(historyDateEl.innerText || historyDateEl.textContent || '');
     }
 
-    function formatLogsToHtml(logsStr, patientId, limitToLast3 = false, allowEdit = false, sortOrder = 'newest') {
+    function formatLogsToHtml(logsStr, patientId, limitToLast3 = false, allowEdit = false, sortOrder = 'newest', modal = false) {
         if (!logsStr || (Array.isArray(logsStr) && logsStr.length === 0)) {
             return allowEdit ? '' : '<div style="font-size:12px; color:#888; font-style:italic; padding-left:5px;">No logs</div>';
         }
@@ -2131,8 +2392,8 @@ function getDisplayAge(p) {
         });
         
         if (limitToLast3 && html === '') return '<div style="font-size:12px; color:#888; font-style:italic; padding-left:5px;">No recent logs</div>';
-        const listId = limitToLast3 ? `recent-list-${patientId}` : `full-list-${patientId}`;
-        return `<ul class="history-list" id="${listId}">${html}</ul>`;
+        const listId = modal ? 'modal-plan-list' : limitToLast3 ? `recent-list-${patientId}` : `full-list-${patientId}`;
+        return `<ul class="history-list" id="${listId}" data-order="${sortOrder}">${html}</ul>`;
     }
 
     function getRecentLogsFromLegacy(logsStr) {
@@ -2188,27 +2449,26 @@ function getDisplayAge(p) {
         });
     }
 
+    function setHistoryEditing(container, button, editing) {
+        const list = container.querySelector('.history-list');
+        const enabled = !!(editing && list && !window.currentUserRole?.startsWith('readonly'));
+        if (list) {
+            list.classList.toggle('editing-mode', enabled);
+            list.querySelectorAll('.history-text').forEach(el => {
+                el.contentEditable = String(enabled);
+            });
+        }
+        button.disabled = !list;
+        button.innerText = enabled ? 'Done' : 'Edit';
+        button.setAttribute('aria-pressed', String(enabled));
+    }
+
     function toggleEditHistory(id, context) {
-        const isReadonly = !!(window.currentUserRole && window.currentUserRole.startsWith('readonly'));
-        if (isReadonly) {
-            alert("Read-only accounts cannot edit plan history.");
-            return;
-        }
-        const patientId = context === 'modal' ? currentPatientId : id;
-        const listId = context === 'modal' ? 'history-list' : `full-list-${patientId}`;
-        const listEl = document.getElementById(listId);
-        if(!listEl) return;
-        listEl.classList.toggle('editing-mode');
-        const isEditing = listEl.classList.contains('editing-mode');
-        const textItems = listEl.querySelectorAll('.history-text');
-        textItems.forEach(el => el.contenteditable = isEditing); 
-        textItems.forEach(el => el.setAttribute('contenteditable', isEditing)); 
-        const linkId = context === 'modal' ? 'modal-edit-link' : `card-edit-link-${patientId}`;
-        const linkEl = document.getElementById(linkId);
-        if(linkEl) {
-            linkEl.innerText = isEditing ? 'Done' : 'Edit';
-            linkEl.style.color = isEditing ? '#28a745' : 'var(--primary)';
-        }
+        const modal = context === 'modal';
+        const container = document.getElementById(modal ? 'history-list' : `plan-hist-${id}`);
+        const button = document.getElementById(modal ? 'modal-edit-link' : `card-edit-link-${id}`);
+        if (!container || !button) return;
+        setHistoryEditing(container, button, !container.querySelector('.editing-mode'));
     }
 
 async function saveLogsFromDom(patientId, element) {
@@ -2226,7 +2486,7 @@ async function saveLogsFromDom(patientId, element) {
         }
     });
 
-    const reconstructedLogs = (typeof historySortOrder !== 'undefined' && historySortOrder === 'oldest')
+    const reconstructedLogs = (listContainer.dataset.order === 'oldest')
         ? logEntries.join('')
         : logEntries.reverse().join('');
 
@@ -2257,7 +2517,7 @@ async function deleteLogItem(btn, patientId) {
         }
     });
     
-    const reconstructedLogs = (typeof historySortOrder !== 'undefined' && historySortOrder === 'oldest')
+    const reconstructedLogs = (listContainer.dataset.order === 'oldest')
         ? logEntries.join('')
         : logEntries.reverse().join('');
     
@@ -2281,7 +2541,554 @@ async function deleteLogItem(btn, patientId) {
     // --- DISCHARGE CENTER LOGIC ---
     let currentDcPatientId = null;
 
+    // Keep unreviewed drafts in memory and outside the discharge autosave payload.
+    const courseUI = {
+        panel: document.getElementById('course-ai'),
+        generate: document.getElementById('course-generate'),
+        cancel: document.getElementById('course-cancel'),
+        status: document.getElementById('course-status'),
+        preview: document.getElementById('course-preview'),
+        draft: document.getElementById('course-draft'),
+        append: document.getElementById('course-append'),
+        course: document.getElementById('dc-course')
+    };
+    let courseJob = null;
+
+    function resetCourseDraft(message = '', keepVisible = false) {
+        const previous = courseJob;
+        courseJob = null;
+        deviceButton.hidden = true;
+        if (previous) {
+            previous.controller?.abort();
+            clearTimeout(previous.timer);
+            keyFrame?.contentWindow.postMessage({type:'cancel'}, '*');
+        }
+        if (keyDialog.open || (keyFrame && !keyReady)) clearGeminiKey();
+        forgetKey.hidden = !keyReady && (!storedOwner || storedOwner !== courseAccount());
+        courseUI.generate.removeAttribute('aria-busy');
+        courseUI.draft.value = '';
+        courseUI.append.disabled = true;
+        courseUI.preview.hidden = true;
+        courseUI.cancel.hidden = true;
+        courseUI.generate.disabled = false;
+        courseUI.status.textContent = message.trim();
+        courseUI.panel.hidden = !(message || keepVisible) || !courseAccount();
+    }
+
+    // Count calendar days, including admission as day 1. Never substitute today's date.
+    function courseCalendarDay(text) {
+        const match = String(text || '').trim().match(/^(\d{4}|\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})(?=\s|$|T)/);
+        if (!match) return null;
+        const [, first, month, last] = match;
+        const iso = first.length === 4;
+        const year = iso ? Number(first) : Number(last) + (last.length === 2 ? 2000 : 0);
+        const day = Number(iso ? last : first);
+        const stamp = new Date(Date.UTC(year, Number(month) - 1, day));
+        if (stamp.getUTCFullYear() !== year || stamp.getUTCMonth() + 1 !== Number(month) ||
+            stamp.getUTCDate() !== day) return null;
+        return stamp.getTime() / 86400000;
+    }
+
+    function courseMinute(text) {
+        const day = courseCalendarDay(text);
+        const clock = String(text || '').match(/[T\s](\d{1,2}):(\d{2})\b/);
+        if (day === null || !clock || +clock[1] > 23 || +clock[2] > 59) return null;
+        return day * 1440 + Number(clock[1]) * 60 + Number(clock[2]);
+    }
+
+    function courseLogHeader(header, timing) {
+        const label = header.split(' - ')[0].trim();
+        if (timing.neonatal) {
+            const minute = courseMinute(label);
+            if (minute === null || timing.birth === null) {
+                return label.match(/\b\d+(?:st|nd|rd|th)?\s*(?:DOL|HOL)\b/i)?.[0] || '';
+            }
+            const hours = Math.floor((minute - timing.birth) / 60);
+            if (hours < 0) return '';
+            const day = Math.floor(hours / 24) + 1;
+            return hours < 24 ? hours + ' HOL' : day + getOrdinalSuffix(day) + ' DOL';
+        }
+        const date = courseCalendarDay(label);
+        const recorded = label.match(/\b(\d+)(?:st|nd|rd|th)?\s*DOA\b/i);
+        const day = date === null || timing.admitted === null ? Number(recorded?.[1]) : date - timing.admitted + 1;
+        if (!(day > 0) || (recorded && Number(recorded[1]) !== day)) return '';
+        return day + getOrdinalSuffix(day) + ' DOA';
+    }
+
+    function courseSources(p, fullTest = false) {
+        const read = key => document.getElementById('dc-' + key).value.trim();
+        const adm = p.admissionData || {};
+        const nb = p.newbornData || {};
+        const data = {};
+        const clean = value => String(value ?? '').trim();
+        function add(label, ...values) {
+            const unique = [...new Set(values.map(clean).filter(v => v && v !== '-'))];
+            if (unique.length) data[label] = unique.join('\n');
+        }
+        const admitted = read('doa') || p.doa;
+        const timing = {
+            admitted: courseCalendarDay(admitted),
+            neonatal: read('template-type').startsWith('neonate'),
+            birth: courseMinute(nb.Text35) ?? courseMinute([p.dob, p.dot].join(' '))
+        };
+        add('Timing', timing.neonatal ? 'Neonatal DOL or HOL only' : 'Ordinal DOA only');
+        const existing = read('course');
+        if (fullTest) {
+            add('Full course field (ER context and initial orders are not confirmed inpatient events)', existing);
+            if (p.treatment_history && !existing.includes(clean(p.treatment_history))) {
+                add('Treatment history (ER context)', p.treatment_history);
+            }
+        }
+        const routineCourse = DEFAULTS.neo_course.trim();
+        // The prefilled "After Admission" block is copied from the first plan.
+        // Use the original log with its plan label, skipping the duplicate here.
+        const parts = existing.split(/^After Admission:[ \t]*/im);
+        const prefill = parts.length > 1 ? admissionPlanForDisplay(p) : '';
+        if (parts.length > 1 || /^In ER:/i.test(existing)) parts.shift();
+        let inpatient = parts.join('\n').trim();
+        if (prefill && (inpatient === prefill || inpatient.startsWith(prefill + '\n'))) {
+            inpatient = inpatient.slice(prefill.length).trim();
+        }
+        if (inpatient.startsWith(routineCourse)) inpatient = inpatient.slice(routineCourse.length).trim();
+        if (inpatient.startsWith('1. Breast feeding on demand')) {
+            inpatient = inpatient.split('\n').filter(line =>
+                !/^(1\. Breast feeding on demand|2\. Inj\. vitamin K|3\. Vaccines given:)/i.test(line.trim())).join('\n');
+        }
+        if (!fullTest && !/^Admission Record Created\.?$/i.test(inpatient)) {
+            add('Inpatient treatment course (may include initial orders)', inpatient);
+        }
+        add('Patient card notes', p.cardNotes);
+        const recent = Array.isArray(p.recentLogs) ? p.recentLogs.map(row => row.date + '\n' + row.body).join('•') : p.recentLogs;
+        const plans = clean(p.logs) || clean(recent);
+        const entries = plans.split('•').map(entry => {
+            const [header, ...body] = entry.trim().split('\n');
+            const note = body.join('\n').trim();
+            if (!note) return header.trim() === 'Admission Record Created.' ? '' : header.trim();
+            if (note === 'Admission Record Created.') return '';
+            const when = courseLogHeader(header, timing);
+            return (when ? when + ' — ' : '') + note;
+        }).filter(Boolean);
+        entries.forEach((entry, i) => add('Progress note ' + (i + 1), entry));
+        add('Listed medications', p.medications);
+        add('Issues', p.issues);
+        const templateLines = new Set([DEFAULTS.ped_cond, DEFAULTS.neo_cond]
+            .flatMap(text => text.split('\n').map(clean)));
+        const condition = read('cond').split('\n').map(clean).filter(line => !templateLines.has(line));
+        add('Patient-specific discharge observations', ...condition);
+        // Ignore prefilled advice and follow-up even if autosave copied them into the record.
+        const planKey = line => line.toLowerCase().replace(/^[\s•-]+|[.\s]+$/g, '').replace(/\s+/g, '');
+        const planDefaults = new Set([DEFAULTS.ped_rx, DEFAULTS.neo_rx, DEFAULTS.neohx_rx,
+            DEFAULTS.neo_review, 'Follow up in P-OPD after 3 days', 'Follow up in P-OPD after days']
+            .flatMap(value => value.split('\n').map(planKey)));
+        const planLines = key => read(key).split('\n').map(clean).filter(line => !planDefaults.has(planKey(line)));
+        add('Discharge plan — advice and prescriptions', ...planLines('rx'));
+        add('Discharge plan — follow-up', ...planLines('review'));
+        add('Other plans', ...[adm.management, p.plan, p.lastLoggedPlan].filter(v =>
+            v && !plans.includes(v) && clean(v) !== clean(MAP_NB_PDF.Text68)));
+        // Exclude structured labs, including neonatal culture and blood screening fields.
+        add('Investigation notes', read('ix').replace(/^ALL ENCLOSED\s*/i, '').replace(/^BG:[^\n]*G6PD:[^\n]*/gim, ''));
+        add('Imaging captions', ...(p.images || []).map(img => img.caption));
+        if (nb.Text53 !== MAP_NB_PDF.Text53) add('Other investigations', nb.Text53);
+        for (const key of Object.keys(data)) {
+            for (const identifier of [p.name, p.id, p.nid, nb.Text1, nb.Text3, nb.Text29, nb.Text42]) {
+                const token = clean(identifier);
+                if (fullTest && token.length >= 3) data[key] = data[key].replaceAll(token, '[redacted]');
+                else if (token.length >= 4) data[key] = data[key].split(token).join('[redacted]');
+            }
+        }
+        return data;
+    }
+
+    const admissionOpening = 'Patient was admitted with the above-mentioned plan.';
+    const coursePrompt = [
+        'Read the full course and write a concise hospital stay course.',
+        'Begin with "' + admissionOpening + '"',
+        'Chronologically summarize key inpatient treatments, scans, changes, complications and response. Combine related events. Skip HOPI, routine findings, exact doses and lab investigations.',
+        'Include completed major investigations and key results, even if normal. Use ordinal DOA or neonatal DOL/HOL. Include IVF stop day and antibiotic duration if known.',
+        'Preserve drug names and abbreviations. Do not infer results or treat orders as completed.',
+        'Include documented discharge advice and follow-up before the closing sentence.',
+        'End this fictional case with "The patient is currently being discharged in a vitally stable condition."'
+    ].join(' ');
+    function cleanCourseWording(text) {
+        return text.replace(/\s+(?:on|at) (?:an? |the )?(?:unspecified|unknown|undocumented) (?:day|date|time)\b/gi, '')
+            .replace(/\s*\((?:day|date|timing) (?:unspecified|unknown|not (?:specified|documented))\)/gi, '')
+            .replace(/\s*\(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\)/g, '')
+            .replace(/(^|[.!?]\s+)(?:the )?discharge was written[.!]?(?=\s|$)/gi, '$1').trim();
+    }
+    // Flag possible transcription errors without altering clinical text or blocking the draft.
+    function courseTermWarnings(text, data) {
+        const tokens = value => value.match(/[A-Za-z][A-Za-z0-9]*/g) || [];
+        const chart = new Set(tokens(Object.values(data).join(' ')).map(t => t.toLowerCase()));
+        const listed = tokens(data['Listed medications'] || '').filter(t => t.length >= 5);
+        const flagged = new Set();
+        for (const word of tokens(text)) {
+            const term = word.toLowerCase();
+            if (chart.has(term)) continue;
+            if (/^[A-Z]{2,}[0-9]*$/.test(word) ||
+                /(?:cillin|mycin|cycline|floxacin|prazole|setron|penem|etine|^cef[a-z]+)$/.test(term) ||
+                listed.some(name => term.length >= 5 && name.slice(0,4).toLowerCase() === term.slice(0,4)
+                    && Math.abs(name.length - term.length) <= 2)) flagged.add(word);
+        }
+        for (const [,abbr] of text.matchAll(/\(([A-Z]{2,}[0-9]*)\)/g)) {
+            if (chart.has(abbr.toLowerCase())) flagged.add(abbr);
+        }
+        return [...flagged].slice(0,6);
+    }
+
+    courseUI.draft.oninput = () => {
+        const text = courseUI.draft.value.trim();
+        courseUI.append.disabled = !text;
+        const terms = courseJob?.data ? courseTermWarnings(text, courseJob.data) : [];
+        courseUI.status.textContent = storageWarning + (terms.length
+            ? 'Check spelling or abbreviation against chart — ' + terms.join(', ')
+            : '');
+        const ct = /\b(?:CECT|NCCT|CT(?:B|KUB|PA)?|computed tomography)\b/i;
+        if (courseJob && ct.test(Object.values(courseJob.data).join(' ')) && !ct.test(text)) {
+            courseUI.status.textContent += ' Check whether the CT was performed or only requested.';
+        }
+    };
+
+    function coursePatientMatches(job) {
+        return job && job.owner === courseAccount() && job === courseJob && job.id === currentDcPatientId &&
+            document.getElementById('dc-patient-select').value === job.id &&
+            !!localPatients[job.id] && !window.currentUserRole?.startsWith('readonly');
+    }
+
+    const geminiLocal = location.protocol === 'file:' || ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+    const keyDialog = document.getElementById('course-key-dialog');
+    const deviceButton = document.getElementById('course-device');
+    const forgetKey = document.getElementById('course-forget');
+    let keyFrame = null, keyReady = false, requestNumber = 0;
+
+    // Use Firebase identity, never a display name or the generic admin role.
+    function courseAccount() {
+        if (window.currentUserRole?.startsWith('readonly') ||
+            localStorage.getItem('authType') !== 'firebase') return null;
+        const user = window.firebase?.auth?.().currentUser;
+        return user && user.uid === localStorage.getItem('currentUserDocId') &&
+            user.email?.toLowerCase() === firebaseLoginMap.nuhad ? user.uid : null;
+    }
+
+    // Only the encrypted bundle and a non-exportable wrapping key leave the iframe.
+    function savedCourseKey(owner, operation, bundle) {
+        return new Promise((resolve,reject) => {
+            const open = indexedDB.open('PwhCoursePreferences', 1);
+            open.onupgradeneeded = () => open.result.createObjectStore('keys');
+            open.onerror = open.onblocked = () => reject(new Error('Browser storage unavailable'));
+            open.onsuccess = () => {
+                const db = open.result;
+                try {
+                    const tx = db.transaction('keys', operation === 'get' ? 'readonly' : 'readwrite');
+                    const store = tx.objectStore('keys');
+                    const request = operation === 'put' ? store.put(bundle, owner) :
+                        operation === 'delete' ? store.delete(owner) : store.get(owner);
+                    tx.oncomplete = () => resolve(request.result);
+                    tx.onabort = () => reject(tx.error);
+                } catch (error) { reject(error); }
+                finally { db.close(); }
+            };
+        });
+    }
+
+    let keyOwner = null, storageWarning = '', storedOwner = null;
+    function refreshCourseAccess() {
+        const owner = courseAccount();
+        if (keyOwner && keyOwner !== owner) clearGeminiKey();
+        if (!owner && courseJob) resetCourseDraft();
+        courseUI.panel.hidden = !owner || !currentDcPatientId;
+        if (geminiLocal && owner && currentDcPatientId && !keyFrame && !courseJob) {
+            savedCourseKey(owner, 'get').then(bundle => {
+                if (owner !== courseAccount() || keyFrame || courseJob) return;
+                storedOwner = bundle ? owner : null;
+                forgetKey.hidden = !bundle;
+            }).catch(() => {});
+        }
+    }
+
+    function geminiSession() {
+        const input = document.getElementById('key');
+        const send = data => parent.postMessage(data, '*');
+        let key = '', active = null;
+        document.querySelector('form').onsubmit = async e => {
+            e.preventDefault();
+            const value = input.value.trim();
+            input.value = '';
+            if (!/^[A-Za-z0-9_-]+$/.test(value)) {
+                document.getElementById('error').textContent = 'Check the key and try again.';
+                return;
+            }
+            key = value;
+            if (document.getElementById('remember').checked) {
+                try {
+                    const wrap = await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+                    const iv = crypto.getRandomValues(new Uint8Array(12));
+                    const ciphertext = await crypto.subtle.encrypt({name:'AES-GCM',iv},wrap,new TextEncoder().encode(value));
+                    send({type:'ready',bundle:{wrap,iv,ciphertext}});
+                    return;
+                } catch { send({type:'ready',temporary:true}); return; }
+            }
+            send({type:'ready'});
+        };
+        window.onmessage = async event => {
+            if (event.source !== parent) return;
+            const {type, number, prompt} = event.data || {};
+            if (type === 'restore') {
+                try {
+                    const {wrap,iv,ciphertext} = event.data.bundle;
+                    key = new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv},wrap,ciphertext));
+                    send({type:'ready'});
+                } catch { send({type:'restoreFailed'}); }
+                return;
+            }
+            if (type === 'cancel') { active?.abort(); return; }
+            if (type !== 'generate' || !key || typeof prompt !== 'string') return;
+            active?.abort();
+            const controller = active = new AbortController();
+            try {
+                const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', {
+                    method:'POST', credentials:'omit', redirect:'error', referrerPolicy:'no-referrer',
+                    signal:controller.signal, cache:'no-store',
+                    headers:{'Content-Type':'application/json','x-goog-api-key':key},
+                    body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}]})
+                });
+                if (!response.ok) {
+                    send({number, error:response.status});
+                    return;
+                }
+                const candidate = (await response.json()).candidates?.[0];
+                const draft = candidate?.content?.parts?.filter(p => !p.thought && p.text)
+                    .map(p => p.text).join(' ').trim();
+                if (candidate?.finishReason !== 'STOP' || !draft) send({number,error:'incomplete'});
+                else send({number,draft});
+            } catch {
+                if (!controller.signal.aborted) send({number,error:'network'});
+            } finally {
+                if (active === controller) active = null;
+            }
+        };
+    }
+
+    function clearGeminiKey() {
+        if (keyDialog.open) keyDialog.close();
+        keyFrame?.remove();
+        keyFrame = null;
+        keyOwner = null;
+        storageWarning = '';
+        keyReady = false;
+        forgetKey.hidden = true;
+    }
+    keyDialog.onclose = () => { if (!keyReady) clearGeminiKey(); };
+    async function removeSavedCourseKey() {
+        const owner = courseAccount();
+        clearGeminiKey();
+        if (!owner) return;
+        storedOwner = null;
+        try { await savedCourseKey(owner, 'delete'); }
+        catch { courseUI.status.textContent = 'Could not clear saved key. Check browser storage.'; }
+    }
+    forgetKey.onclick = removeSavedCourseKey;
+    window.addEventListener('pagehide', () => {
+        if (courseJob) resetCourseDraft('', true);
+        clearGeminiKey();
+    });
+
+    async function askGeminiKey(owner) {
+        if (!geminiLocal || keyFrame || keyDialog.open) return;
+        keyOwner = owner;
+        const selectedId = currentDcPatientId;
+        const frame = keyFrame = document.createElement('iframe');
+        frame.title = 'Gemini API key';
+        frame.setAttribute('sandbox','allow-scripts allow-forms');
+        frame.style.cssText = 'display:block;width:100%;height:174px;border:0';
+        frame.srcdoc = `<!doctype html><meta charset="utf-8">
+            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://generativelanguage.googleapis.com; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'">
+            <style>body{margin:0 18px;color:#164e63;font:14px system-ui}
+            button,input{width:100%;box-sizing:border-box;padding:10px;border:1px solid #aac3cb;border-radius:8px;font:inherit}
+            button{background:#116779;color:white;font-weight:600;cursor:pointer;margin-top:6px}
+            #error{color:#a22;min-height:20px}</style>
+            <form autocomplete="off"><input type="password" id="key" required placeholder="Paste Gemini API key" aria-label="Gemini API key" autocomplete="off" spellcheck="false">
+            <label style="display:block;margin-top:9px"><input type="checkbox" id="remember" style="width:auto"> Remember on this personal device</label>
+            <div id="error" role="alert"></div><button>Use key and generate</button></form>
+            <script type="text/javascript">(${geminiSession.toString()})()<\/script>`;
+        let bundle;
+        try { bundle = await savedCourseKey(owner,'get'); } catch {}
+        if (frame !== keyFrame) return;
+        if (owner !== courseAccount() || selectedId !== currentDcPatientId || !checkSession()) return clearGeminiKey();
+        if (bundle) storedOwner = owner;
+        if (bundle) frame.onload = () => {
+            if (keyFrame === frame && owner === courseAccount())
+                frame.contentWindow.postMessage({type:'restore',bundle}, '*');
+        };
+        keyDialog.appendChild(frame);
+        if (!bundle) keyDialog.showModal();
+    }
+
+    // Firebase validates the account before sending a fictional course to Gemini.
+    const accountEndpoint = 'https://us-central1-pediatric-handover.cloudfunctions.net/handoverCourse';
+    function courseFailureMessage(failure, size) {
+        // Show recognized service errors only. Never echo arbitrary upstream text.
+        if (!failure) return '';
+        if (failure.status === 'INVALID_ARGUMENT') {
+            if (size > 250000) return 'Course exceeds 250,000 characters (' + size + ').';
+            if (!size) return 'The course is empty.';
+            return 'Firebase rejected the course payload (' + size + ' characters).';
+        }
+        if (failure.status === 'FAILED_PRECONDITION') {
+            if (failure.message === 'Configure the Gemini secret.') return 'Firebase could not load the Gemini key.';
+            const codes = {
+                KEY:'Gemini rejected the saved API key. Replace the Firebase secret.',
+                ACCESS:'Gemini denied server access. Check API key restrictions and project permissions.',
+                MODEL:'The Gemini model is unavailable for this API project.',
+                INPUT:'Gemini rejected the input. Check the model and input limits.',
+                SERVICE:'Gemini is temporarily unavailable. Try again later.'
+            };
+            return codes[failure.details?.reason] || 'Gemini rejected the server request. Check the key, model and API project.';
+        }
+        if (failure.status === 'UNAVAILABLE' && failure.message === 'Gemini connection failed.') return failure.message;
+        return '';
+    }
+
+    async function requestAccountCourse(job, source) {
+        const user = firebase.auth().currentUser;
+        job.controller = new AbortController();
+        try {
+            const token = await user.getIdToken();
+            if (job !== courseJob) return;
+            if (!coursePatientMatches(job) || !checkSession() ||
+                job.sources !== JSON.stringify(courseSources(localPatients[job.id],true))) {
+                return resetCourseDraft('Course changed. Generate again.');
+            }
+            const response = await fetch(accountEndpoint, {
+                method:'POST', credentials:'omit', redirect:'error', referrerPolicy:'no-referrer',
+                headers:{'Content-Type':'application/json', Authorization:'Bearer ' + token},
+                body:JSON.stringify({data:{fictionalCourse:source}}), signal:job.controller.signal
+            });
+            if (job !== courseJob) return;
+            if (!response.ok) {
+                const failure = (await response.json().catch(() => null))?.error;
+                if (job !== courseJob) return;
+                const reason = courseFailureMessage(failure, source.length) || ({
+                    400:'Firebase rejected the request (HTTP 400).',401:'Please sign in again.',
+                    403:'Account access denied. Check the configured Firebase UID.',
+                    404:'Account generation is not deployed yet.',429:'Gemini quota reached. Try again later.',
+                    503:'No complete draft returned. Try again later.'})[response.status];
+                resetCourseDraft(reason || 'Account generation failed. Check the Firebase function.');
+                deviceButton.hidden = !geminiLocal || response.status !== 404;
+                return;
+            }
+            const reply = await response.json();
+            const draft = reply?.result?.draft ?? reply?.data?.draft;
+            if (courseJob === job) finishCourseDraft({number:job.number,draft:typeof draft === 'string' ? draft : ''});
+        } catch {
+            if (courseJob !== job) return;
+            resetCourseDraft('Account service unavailable. Check deployment or connection.');
+            deviceButton.hidden = !geminiLocal;
+        }
+    }
+
+    function generateCourseDraft(useDevice = false) {
+        const id = currentDcPatientId;
+        const owner = courseAccount();
+        if (!owner || courseJob || !id || !localPatients[id] || !checkSession() ||
+            document.getElementById('dc-patient-select').value !== id || window.currentUserRole?.startsWith('readonly')) return;
+        deviceButton.hidden = true;
+        if (useDevice) {
+            if (!geminiLocal) return;
+            if (keyOwner !== owner) clearGeminiKey();
+            if (!keyReady) return askGeminiKey(owner);
+        }
+        const data = courseSources(localPatients[id], true);
+        if (Object.keys(data).length <= 1) return resetCourseDraft('Add course notes first.');
+        const job = courseJob = {id, owner, number:++requestNumber, existing:courseUI.course.value,
+            data, sources:JSON.stringify(data)};
+        const source = Object.entries(data).map(([label,text]) => label + '\n' + text).join('\n\n');
+        if (!useDevice && source.length > 250000) return resetCourseDraft(courseFailureMessage({status:'INVALID_ARGUMENT'}, source.length));
+        courseUI.generate.disabled = true;
+        courseUI.generate.setAttribute('aria-busy','true');
+        courseUI.cancel.hidden = false;
+        forgetKey.hidden = true;
+        courseUI.status.textContent = 'Generating…';
+        job.timer = setTimeout(() => {
+            if (courseJob === job) resetCourseDraft('Timed out. Check usage before retrying.');
+        },90000);
+        if (!useDevice) return requestAccountCourse(job, source);
+        keyFrame.contentWindow.postMessage({type:'generate',number:job.number,prompt:coursePrompt+'\n\n'+source}, '*');
+    }
+
+    window.addEventListener('message', event => {
+        if (!keyFrame || event.source !== keyFrame.contentWindow || event.origin !== 'null') return;
+        const reply = event.data;
+        if (!keyOwner || keyOwner !== courseAccount() || !checkSession()) return clearGeminiKey();
+        if (reply?.type === 'restoreFailed' && !keyReady) {
+            keyDialog.showModal();
+            return;
+        }
+        if (reply?.type === 'ready' && !keyReady) {
+            keyReady = true;
+            if (reply.temporary) storageWarning = 'Key available for this tab only. ';
+            if (reply.bundle) {
+                const owner = keyOwner;
+                savedCourseKey(owner,'put',reply.bundle).then(() => { storedOwner = owner; }).catch(() => {
+                    if (keyFrame?.contentWindow !== event.source) return;
+                    storageWarning = 'Key available for this tab only. ';
+                    courseUI.status.textContent = storageWarning;
+                });
+            }
+            if (keyDialog.open) keyDialog.close();
+            forgetKey.hidden = false;
+            generateCourseDraft(true);
+            return;
+        }
+        if (!courseJob?.controller) finishCourseDraft(reply);
+    });
+
+    function finishCourseDraft(reply) {
+        const job = courseJob;
+        if (!job || job.number !== reply?.number || !courseUI.preview.hidden) return;
+        clearTimeout(job.timer);
+        courseUI.generate.removeAttribute('aria-busy');
+        courseUI.cancel.hidden = true;
+        forgetKey.hidden = !keyReady && storedOwner !== job.owner;
+        if (!coursePatientMatches(job) || !checkSession() || job.existing !== courseUI.course.value ||
+            job.sources !== JSON.stringify(courseSources(localPatients[job.id],true))) {
+            return resetCourseDraft('Course changed. Generate again.');
+        }
+        if (reply.error) {
+            if ([400,401,403].includes(reply.error)) removeSavedCourseKey();
+            return resetCourseDraft(({400:'Check your API key and request.',401:'Invalid Gemini key.',403:'Check Gemini key permissions.',
+                404:'Gemini model unavailable.',429:'Gemini quota reached. Try again later.',
+                incomplete:'No complete draft returned.',network:'Could not reach Gemini.'})[reply.error] || 'Gemini request failed.');
+        }
+        const draft = cleanCourseWording(reply.draft || '');
+        if (!draft) return resetCourseDraft('No draft returned.');
+        courseUI.draft.value = draft;
+        courseUI.preview.hidden = false;
+        courseUI.draft.oninput();
+        courseUI.draft.style.height = 'auto';
+        courseUI.draft.style.height = Math.min(courseUI.draft.scrollHeight + 4,350) + 'px';
+        courseUI.draft.focus();
+    }
+
+    courseUI.generate.onclick = () => generateCourseDraft();
+    deviceButton.onclick = () => generateCourseDraft(true);
+    courseUI.cancel.onclick = document.getElementById('course-discard').onclick = () => resetCourseDraft('', true);
+    courseUI.append.onclick = () => {
+        const job = courseJob;
+        if (!coursePatientMatches(job) || !checkSession() || courseUI.preview.hidden) return;
+        if (job.existing !== courseUI.course.value || job.sources !== JSON.stringify(courseSources(localPatients[job.id], true))) {
+            return resetCourseDraft('The chart changed. Generate a new draft before adding it.');
+        }
+        const summary = courseUI.draft.value.trim();
+        if (!summary || courseUI.append.disabled) return;
+        const field = courseUI.course;
+        if (field.value.trimEnd().endsWith(summary)) return resetCourseDraft('This text is already in the course.');
+        field.value += (field.value.trim() ? '\n\n' : '') + summary;
+        field.dispatchEvent(new Event('input', {bubbles:true}));
+        resetCourseDraft('Added below existing text');
+    };
+
     function launchDischargeSystem() {
+        resetCourseDraft();
         document.getElementById('discharge-system').style.display = 'flex';
         loadDcPatients();
         document.getElementById('dc-template-type').value = 'pediatric';
@@ -2305,8 +3112,10 @@ async function deleteLogItem(btn, patientId) {
     }
 
     function closeDischargeSystem() {
+        resetCourseDraft();
         document.getElementById('discharge-system').style.display = 'none';
         currentDcPatientId = null;
+        dcSync = null;
     }
 
     function loadDcPatients() {
@@ -2374,9 +3183,231 @@ async function deleteLogItem(btn, patientId) {
         if(currentDcPatientId) selectDcPatient(currentDcPatientId);
     }
 
+    // Card and Details store a combined narrative. Only its HOPI belongs in
+    // the first part of DC History, not the complaints, exam or admission plan.
+    function dischargeHopi(p) {
+        const text = String(p.hopi ?? '').replace(/\r\n?/g, '\n').split(/^[ \t]*Admission Plan\s*:/im)[0].trim();
+        if (!p.admissionData) return text;
+        const headers = /^(C\/O|HOPI|Past History|Personal History|Family History|Treatment History|Obs\/Gyn|General Examination|CVS|RS|Abdomen|Pelvis|CNS|Local Examination)[ \t]*:/gim;
+        const sections = [...text.matchAll(headers)];
+        const i = sections.findIndex(m => m[1].toLowerCase() === 'hopi');
+        if (i >= 0) return text.slice(sections[i].index + sections[i][0].length, sections[i+1]?.index).trim();
+        if (!sections.length && text) return text;
+        return (p.admissionData.hopi || '').trim();
+    }
+
+    function splitDcHistory(text) {
+        const index = text.search(/\n+[ \t]*Past History[ \t]*:/i);
+        return index < 0 ? {head:text, tail:''} : {head:text.slice(0,index), tail:text.slice(index)};
+    }
+
+    // Track the generated parts of a draft separately from the clinician's edits.
+    // A saved value alone doesn't mean the user edited it: DC autosaves the whole form.
+    let dcSync = null;
+    // Older drafts lack per-field edit flags. Keep the previous matching source
+    // while this patient is loaded so a later admission edit can still propagate.
+    const legacyDcBaselines = new WeakMap();
+    function rememberLegacyDcSource(previous, incoming) {
+        const saved = incoming.dischargeData;
+        if (!previous?.dischargeData || !saved || saved.autoFields) return;
+        if (JSON.stringify(previous.dischargeData) !== JSON.stringify(saved)) return;
+        legacyDcBaselines.set(incoming, legacyDcBaselines.get(previous) || previous);
+    }
+    function dcKey(id) { return id.slice(3).replace(/-/g, '_'); }
+
+    function buildLinkedDcFields(p, type, data) {
+        const previous = legacyDcBaselines.get(p);
+        if (previous && !data.autoFields && Object.keys(data).length) {
+            const prior = buildLinkedDcFields(previous, type, data);
+            data = {...data, autoFields:prior.links, hopiLinked:prior.links.history,
+                coursePrefixLength:prior.links.course ? prior.defaults.course.length : undefined};
+        }
+        const defaults = dcAdmissionDefaults(p, type);
+        const flags = data.autoFields || {};
+        const links = {};
+        const values = {};
+        for (const [key, base] of Object.entries(defaults)) {
+            let saved = data[key];
+            if (key === 'birth_hx_col1') {
+                saved ??= data.birth_hx_1;
+                if (/^CCHD:/im.test(saved || '')) saved = undefined;
+            }
+            if (key === 'birth_hx_col2') saved ??= data.birth_hx_2;
+            if (data.historyTemplate && data.historyTemplate !== type &&
+                ['history','birth_hx_col1','exam'].includes(key)) saved = undefined;
+            if (key === 'history' && type !== 'neonate') {
+                const parts = splitDcHistory(saved || '');
+                const source = splitDcHistory(base);
+                const headLinked = saved == null || (data.hopiLinked ?? (!saved || saved === base || !!(p.admissionData && parts.tail)));
+                const tailLinked = saved == null || (flags.historyTail ?? (!saved || parts.tail === source.tail));
+                links.history = headLinked;
+                links.historyTail = tailLinked;
+                values.history = (headLinked ? source.head : parts.head) + (tailLinked ? source.tail : parts.tail);
+                continue;
+            }
+            if (key === 'course') {
+                // Store only a prefix length. Never duplicate the narrative in metadata.
+                const length = data.coursePrefixLength;
+                const known = Number.isSafeInteger(length) && length > 0 && length <= (saved || '').length;
+                const prefix = known ? saved.slice(0, length) : base;
+                const linked = saved == null || (flags.course ?? (!saved || saved.startsWith(base)));
+                links.course = linked;
+                values.course = linked ? base + (saved || '').slice(prefix.length) : saved;
+                continue;
+            }
+            if (key === 'maternal_hx' && saved && flags[key] === undefined) {
+                saved = maternalHistoryWithIllness(saved, p.newbornData?.Text20);
+            }
+            const linked = saved == null || (flags[key] ?? (!saved || saved === base));
+            links[key] = linked;
+            values[key] = linked ? base : saved;
+        }
+        return {id:p.docId, type, defaults, links, values};
+    }
+
+    function rememberDcLinks(data, editedId) {
+        const state = dcSync;
+        if (!state || currentDcPatientId !== state.id) return;
+        const key = dcKey(editedId || '');
+        if (Object.hasOwn(state.defaults, key)) {
+            const value = data[key];
+            const base = state.defaults[key];
+            if (key === 'history' && state.type !== 'neonate') {
+                const parts = splitDcHistory(value), source = splitDcHistory(base);
+                state.links.history = parts.head === source.head;
+                state.links.historyTail = parts.tail === source.tail;
+            } else if (key === 'course') {
+                state.links.course = value.startsWith(base);
+            } else {
+                state.links[key] = value === base;
+            }
+            state.values[key] = value;
+        }
+        data.autoFields = {...state.links};
+        data.historyTemplate = state.type;
+        if (state.type !== 'neonate') data.hopiLinked = state.links.history;
+        if (state.links.course) data.coursePrefixLength = state.defaults.course.length;
+    }
+
+    function refreshOpenDcFields(p) {
+        const state = dcSync;
+        if (!state || p.docId !== currentDcPatientId || p.docId !== state.id) return;
+        const next = dcAdmissionDefaults(p, state.type);
+        for (const [key, base] of Object.entries(next)) {
+            if (state.defaults[key] === base) continue;
+            const el = document.getElementById('dc-' + key.replace(/_/g, '-'));
+            if (!el || el.value !== state.values[key]) continue;
+            let value = el.value;
+            if (key === 'history' && state.type !== 'neonate') {
+                const parts = splitDcHistory(value), source = splitDcHistory(base);
+                value = (state.links.history ? source.head : parts.head) +
+                    (state.links.historyTail ? source.tail : parts.tail);
+            } else if (state.links[key]) {
+                value = key === 'course' ? base + value.slice(state.defaults.course.length) : base;
+            }
+            state.defaults[key] = base;
+            if (el.value === value) continue;
+            el.value = state.values[key] = value;
+            autoResize(el);
+        }
+        if (state.logs !== p.logs) {
+            state.logs = p.logs;
+            renderDcHistory(p.logs);
+        }
+    }
+
+    function dcAdmissionDefaults(p, type) {
+        const nb = p.newbornData || {};
+
+        let mrnOnly = p.id || ''; let nidOnly = p.nid || '';
+        if(!nidOnly && p.id && p.id.includes(',')) { const parts = p.id.split(','); mrnOnly = parts[0].trim(); nidOnly = parts.length > 1 ? parts[1].trim() : ''; }
+        const nameWithNid = nidOnly ? `${p.name || ''} (${nidOnly})` : p.name;
+
+        let ageDisplay = p.age;
+        if ((type === 'neonate' || type === 'neonate_hx') && p.isAutoAge && p.dob && p.dot) { ageDisplay = calculateNeonatalAge(p.dob, p.dot).display; }
+
+        let formattedBirthDate = nb.Text35 || '';
+        if (formattedBirthDate) {
+            try {
+                const d = new Date(formattedBirthDate);
+                if (!isNaN(d.getTime())) {
+                    const day = String(d.getDate()).padStart(2, '0');
+                    const month = String(d.getMonth() + 1).padStart(2, '0');
+                    const year = d.getFullYear();
+                    const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+                    formattedBirthDate = `${day}/${month}/${year} ${time}`;
+                }
+            } catch (e) {}
+        }
+
+        let g6pdText = nb.Text14 || '-';
+        if (g6pdText.includes("G6PD")) {
+            g6pdText = g6pdText.substring(g6pdText.indexOf("G6PD"));
+        }
+
+        const nbBirthHx = nb.Text35 ? `Date: ${formattedBirthDate}\nType of Delivery: ${nb.Text30} ${nb.Text31||''}\nMaturity: ${nb.Text40||''}\nAPGAR: ${nb.Text32} (1 min), ${nb.Text33} (5 min), ${nb.Text34} (10 min)\nLiquor: ${nb.Text23||''} + ${nb.Text24||''}\nDistress: None\nCried immediately after delivery: Yes` : DEFAULTS.neo_birth_hx_col1;
+
+        let vitalsStr = "HR:   RR:   SpO2:   ";
+        if (nb.Text67) {
+            const hrMatch = nb.Text67.match(/HR\s*([0-9]+)/i);
+            const rrMatch = nb.Text67.match(/RR\s*([0-9]+)/i);
+            const spo2Match = nb.Text67.match(/SpO2\s*([0-9]+)/i);
+            if(hrMatch || rrMatch || spo2Match) {
+                vitalsStr = `HR: ${hrMatch?hrMatch[1]:'-'}  RR: ${rrMatch?rrMatch[1]:'-'}  SpO2: ${spo2Match?spo2Match[1]:'-'}%`;
+            }
+        }
+        const nbMeasurements = nb.Text41 ? `Birth weight: ${nb.Text41}\nHC:   cm\nLength:   cm\n${vitalsStr}` : DEFAULTS.neo_measurements;
+
+        const nbMaternal = nb.Text1 ? `Age: ${nb.Text2||'-'}, ${nb.Text7||'-'}\nBlood group: ${nb.Text13||'-'}; ${g6pdText}, VDRL/HIV/HBsAg/HCV: Non-reactive` : DEFAULTS.neo_maternal;
+
+        const adm = p.admissionData;
+        const history = dischargeHopi(p) + (adm ? '\n\nPast History: ' + (adm.pasthx || '').trim() +
+            '\n\nPersonal History: ' + (adm.personalhx || '').trim() +
+            '\n\nFamily History: ' + (adm.fhx || '').trim() : '');
+        const examParts = [{ l: 'G/E', v: adm?.ge ?? p.general_exam }, { l: 'CVS', v: adm?.cvs ?? p.cvs }, { l: 'RS', v: adm?.rs ?? p.rs }, { l: 'Abd', v: adm?.pa ?? p.abdomen }, { l: 'CNS', v: adm?.cns ?? p.cns }];
+        const admExamFull = examParts.filter(part => (part.v || '').trim() !== '').map(part => `${part.l}: ${part.v.trim()}`).join('\n');
+        const firstLoggedPlan = admissionPlanForDisplay(p);
+        const admissionCourse = `In ER:\n${(adm?.txhx ?? p.treatment_history ?? '').trim()}\n\nAfter Admission:\n${firstLoggedPlan}`;
+
+        const fields = {
+            name:nameWithNid, mrn:mrnOnly, age:ageDisplay, sex:p.sex, weight:p.weight,
+            ward:p.ward, bed:p.bed, doa:formatDateDDMMYYYY(p.doa), diagnosis:p.diagnosis,
+            history:type === 'neonate' ? nbBirthHx : history
+        };
+        if (type !== 'neonate') fields.exam = admExamFull || (type === 'neonate_hx' ? DEFAULTS.neohx_exam : '');
+        if (type === 'pediatric') fields.course = admissionCourse;
+        else {
+            if (type === 'neonate_hx') fields.birth_hx_col1 = nbBirthHx;
+            fields.birth_hx_col2 = nbMeasurements;
+            fields.maternal_hx = maternalHistoryWithIllness(nbMaternal, nb.Text20);
+        }
+        for (const key of Object.keys(fields)) fields[key] = String(fields[key] ?? '').replace(/\r\n?/g, '\n');
+        return fields;
+    }
+
+    function newbornDischargeFindings(data) {
+        // The other neonatal template uses this same textarea for birth history.
+        const saved = data.birth_hx_col1;
+        const findings = /^\s*CCHD:/im.test(saved || '') ? saved : data.birth_hx_1 || DEFAULTS.neo_findings;
+        return findings.replace(/^([ \t]*CCHD: Passed, RH:)[ \t]*RF:[ \t]*$/im, '$1  %     RF:  %');
+    }
+
+    function maternalHistoryWithIllness(history, illness) {
+        const value = String(illness ?? '').trim().replace(/^KCO\s*:\s*/i, '');
+        if (!value || /^[-–—]+$/.test(value) || /\bKCO\s*:/i.test(history)) return history;
+        return history.trimEnd() + '\nKCO: ' + value;
+    }
+
 // --- REFACTORED: AUTO-TEMPLATE BASED ON AGE ONLY ---
 function selectDcPatient(id, forceReset = false) {
-    if (!id) return;
+    resetCourseDraft();
+    if (!id) {
+        currentDcPatientId = null;
+        dcSync = null;
+        document.querySelectorAll('#dc-form-container textarea').forEach(el => el.value = '');
+        document.getElementById('dc-history-list').textContent = 'Select a patient to view history';
+        return;
+    }
     const p = localPatients[id];
     
     // -----------------------------------------------------------
@@ -2426,98 +3457,31 @@ function selectDcPatient(id, forceReset = false) {
     // -----------------------------------------------------------
     currentDcPatientId = id;
     const data = forceReset ? {} : (p.dischargeData || {});
+    for (const field of document.querySelectorAll('#dc-form-container textarea:not(#course-draft)')) field.value = '';
     const type = document.getElementById('dc-template-type').value;
-    const nb = p.newbornData || {}; 
-    
-    let mrnOnly = p.id || ''; let nidOnly = p.nid || ''; 
-    if(!nidOnly && p.id && p.id.includes(',')) { const parts = p.id.split(','); mrnOnly = parts[0].trim(); nidOnly = parts.length > 1 ? parts[1].trim() : ''; }
-    const nameWithNid = nidOnly ? `${p.name} (${nidOnly})` : p.name;
-    
-    let ageDisplay = p.age;
-    if ((type === 'neonate' || type === 'neonate_hx') && p.isAutoAge && p.dob && p.dot) { ageDisplay = calculateNeonatalAge(p.dob, p.dot).display; }
-
-    let formattedBirthDate = nb.Text35 || '';
-    if (formattedBirthDate) {
-        try {
-            const d = new Date(formattedBirthDate);
-            if (!isNaN(d.getTime())) {
-                const day = String(d.getDate()).padStart(2, '0');
-                const month = String(d.getMonth() + 1).padStart(2, '0');
-                const year = d.getFullYear();
-                const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-                formattedBirthDate = `${day}/${month}/${year} ${time}`;
-            }
-        } catch (e) {}
-    }
-
-    let g6pdText = nb.Text14 || '-';
-    if (g6pdText.includes("G6PD")) {
-        g6pdText = g6pdText.substring(g6pdText.indexOf("G6PD"));
-    }
-
-    const nbBirthHx = nb.Text35 ? `Date: ${formattedBirthDate}\nType of Delivery: ${nb.Text30} ${nb.Text31||''}\nMaturity: ${nb.Text40||''}\nAPGAR: ${nb.Text32} (1 min), ${nb.Text33} (5 min), ${nb.Text34} (10 min)\nLiquor: ${nb.Text23||''} + ${nb.Text24||''}\nDistress: None\nCried immediately after delivery: Yes` : DEFAULTS.neo_birth_hx_col1;
-
-    const nbFindings = DEFAULTS.neo_findings; 
-
-    let vitalsStr = "HR:   RR:   SpO2:   ";
-    if (nb.Text67) {
-        const hrMatch = nb.Text67.match(/HR\s*([0-9]+)/i);
-        const rrMatch = nb.Text67.match(/RR\s*([0-9]+)/i);
-        const spo2Match = nb.Text67.match(/SpO2\s*([0-9]+)/i);
-        if(hrMatch || rrMatch || spo2Match) {
-            vitalsStr = `HR: ${hrMatch?hrMatch[1]:'-'}  RR: ${rrMatch?rrMatch[1]:'-'}  SpO2: ${spo2Match?spo2Match[1]:'-'}%`;
-        }
-    }
-    const nbMeasurements = nb.Text41 ? `Birth weight: ${nb.Text41}\nHC:   cm\nLength:   cm\n${vitalsStr}` : DEFAULTS.neo_measurements;
-
-    const nbMaternal = nb.Text1 ? `Age: ${nb.Text2||'-'}, ${nb.Text7||'-'}\nBlood group: ${nb.Text13||'-'}; ${g6pdText}, VDRL/HIV/HBsAg/HCV: Non-reactive` : DEFAULTS.neo_maternal;
-
-let admHist = "";
-    if(p.admissionData) {
-        admHist = `${(p.admissionData.hopi || '').trim()}\n\nPast History: ${(p.admissionData.pasthx || '').trim()}\n\nPersonal History: ${(p.admissionData.personalhx || '').trim()}\n\nFamily History: ${(p.admissionData.fhx || '').trim()}`;
-    } else { admHist = (p.hopi || '').trim(); }
-
-    const admGeneralExamOnly = p.admissionData?.ge || p.general_exam || "";
-    const examParts = [{ l: 'G/E', v: p.general_exam }, { l: 'CVS', v: p.cvs }, { l: 'RS', v: p.rs }, { l: 'Abd', v: p.abdomen }, { l: 'CNS', v: p.cns }];
-    const admExamFull = examParts.filter(part => (part.v || '').trim() !== '').map(part => `${part.l}: ${part.v.trim()}`).join('\n');
-    const firstLoggedPlan = getFirstLoggedPlan(p.logs);
-    const admissionCourse = `In ER:\n${(p.treatment_history||'').trim()}\n\nAfter Admission:\n${firstLoggedPlan}`;
-
+    dcSync = buildLinkedDcFields(p, type, data);
+    dcSync.id = id;
+    dcSync.logs = p.logs;
     const map = {
-        'dc-name': data.name || nameWithNid, 'dc-age': data.age || ageDisplay, 'dc-sex': data.sex || p.sex, 'dc-weight': data.weight || p.weight,
-        'dc-mrn': data.mrn || mrnOnly, 'dc-ward': data.ward || p.ward, 'dc-bed': data.bed || p.bed, 'dc-folder': data.folder || '',
-        'dc-doa': data.doa || formatDateDDMMYYYY(p.doa), 'dc-dod': data.dod || formatDateDDMMYYYY(getLocalISODate()),
-        'dc-diagnosis': data.diagnosis || p.diagnosis, 'dc-address': data.address || '', 'dc-ix': data.ix || ((type === 'neonate' || type === 'neonate_hx') ? "ALL ENCLOSED\nBG: , G6PD: " : "ALL ENCLOSED"), 'dc-review': data.review || "Follow up in P-OPD after 3 days"
+        'dc-folder': data.folder ?? '', 'dc-address': data.address ?? '',
+        'dc-dod': data.dod ?? formatDateDDMMYYYY(getLocalISODate()),
+        'dc-ix': data.ix ?? (type === 'pediatric' ? 'ALL ENCLOSED' : 'ALL ENCLOSED\nBG: , G6PD: '),
+        'dc-review': data.review ?? (type === 'neonate' ? DEFAULTS.neo_review : 'Follow up in P-OPD after 3 days')
     };
+    for (const [key, value] of Object.entries(dcSync.values)) map['dc-' + key.replace(/_/g, '-')] = value;
+    if (type === 'neonate') map['dc-birth-hx-col1'] = newbornDischargeFindings(data);
+    if (type !== 'pediatric') map['dc-course'] = data.course ?? (type === 'neonate' ? DEFAULTS.neo_course : '');
 
-    if (type === 'neonate') { 
-        map['dc-history'] = data.history || nbBirthHx; 
-        map['dc-birth-hx-col1'] = data.birth_hx_1 || nbFindings; 
-        map['dc-birth-hx-col2'] = data.birth_hx_2 || nbMeasurements; 
-        map['dc-course'] = data.course || DEFAULTS.neo_course; 
-        map['dc-review'] = data.review || DEFAULTS.neo_review;
-    } else if (type === 'neonate_hx') { 
-        map['dc-history'] = data.history || admHist; 
-        const hasAdmGE = (admGeneralExamOnly && admGeneralExamOnly.trim().length > 0);
-        map['dc-exam'] = data.exam || (hasAdmGE ? admExamFull : DEFAULTS.neohx_exam); 
-        map['dc-birth-hx-col1'] = data.birth_hx_1 || nbBirthHx; 
-        map['dc-birth-hx-col2'] = data.birth_hx_2 || nbMeasurements; 
-        map['dc-course'] = data.course || ''; 
-    } else { 
-        map['dc-history'] = data.history || admHist; map['dc-exam'] = data.exam || admExamFull; map['dc-course'] = data.course || admissionCourse;
-    }
-
-    map['dc-maternal-hx'] = data.maternal_hx || nbMaternal;
-
-    if (type === 'neonate') { map['dc-cond'] = data.cond || DEFAULTS.neo_cond; map['dc-rx'] = data.rx || DEFAULTS.neo_rx; } 
-    else if (type === 'neonate_hx') { map['dc-cond'] = data.cond || DEFAULTS.neo_cond; map['dc-rx'] = data.rx || DEFAULTS.neohx_rx; } 
-    else { map['dc-cond'] = data.cond || DEFAULTS.ped_cond; map['dc-rx'] = data.rx || DEFAULTS.ped_rx; }
+    if (type === 'neonate') { map['dc-cond'] = data.cond ?? DEFAULTS.neo_cond; map['dc-rx'] = data.rx ?? DEFAULTS.neo_rx; } 
+    else if (type === 'neonate_hx') { map['dc-cond'] = data.cond ?? DEFAULTS.neo_cond; map['dc-rx'] = data.rx ?? DEFAULTS.neohx_rx; } 
+    else { map['dc-cond'] = data.cond ?? DEFAULTS.ped_cond; map['dc-rx'] = data.rx ?? DEFAULTS.ped_rx; }
 
     for (const [elId, val] of Object.entries(map)) {
         const el = document.getElementById(elId);
         if(el) { el.value = val; if(el.tagName === 'TEXTAREA') autoResize(el); }
     }
     renderDcHistory(p.logs);
+    refreshCourseAccess();
 }
     function renderDcHistory(logsStr) {
         const container = document.getElementById('dc-history-list');
@@ -2543,10 +3507,12 @@ let admHist = "";
     }
 
     document.querySelector('#dc-form-container').addEventListener('input', function(e) {
+        if (e.target.closest('.course-ai')) return;
         if(e.target.tagName === 'TEXTAREA') autoResize(e.target);
         if(!currentDcPatientId) return;
         const data = {};
-        document.querySelectorAll('#dc-form-container textarea').forEach(el => { const key = el.id.replace('dc-', '').replace(/-/g, '_'); data[key] = el.value; });
+        document.querySelectorAll('#dc-form-container textarea:not(#course-draft)').forEach(el => { data[dcKey(el.id)] = el.value; });
+        rememberDcLinks(data, e.target.id);
         db.collection('patients').doc(currentDcPatientId).update({ dischargeData: data });
     });
 async function generateDcDocx() {
@@ -2875,6 +3841,7 @@ async function generateDcDocx() {
         firebase.auth().onAuthStateChanged(user => {
             if (!checkSession()) return;
             if (!user || user.uid !== docId) return logoutUser();
+            refreshCourseAccess();
             if (!watchingProfile) {
                 watchCurrentUserProfile(docId);
                 watchingProfile = true;
@@ -3045,7 +4012,9 @@ async function generateDcDocx() {
                 p.docId = change.doc.id; 
                 
                 if (change.type === 'added' || change.type === 'modified') {
+                    rememberLegacyDcSource(localPatients[p.docId], p);
                     localPatients[p.docId] = p;
+                    refreshOpenDcFields(p);
                     renderCardInCorrectWard(p);
                 }
                 if (change.type === 'removed') {
@@ -3341,7 +4310,7 @@ async function generateDcDocx() {
              
              <p style="display:flex; justify-content:space-between; align-items:center;">
                 <strong class="hopi-toggle" id="plan-toggle-btn-${id}" onclick="togglePlanHist('${id}')">Plan History:</strong>
-                <span class="edit-history-link" id="card-edit-link-${id}" style="display:none;" onclick="toggleEditHistory('${id}', 'card')">Edit</span>
+                <button type="button" aria-pressed="false" class="edit-history-link" id="card-edit-link-${id}" style="display:none;" onclick="toggleEditHistory('${id}', 'card')">Edit</button>
              </p>
              <div class="hopi-content plan-history" id="plan-hist-${id}"></div>
  
@@ -3509,9 +4478,8 @@ async function generateDcDocx() {
         if (sel && document.activeElement !== sel && sel.value !== p.ward) sel.value = p.ward;
 
         const hist = c.querySelector(`#plan-hist-${p.docId}`);
-        if (hist && hist.dataset.loaded === 'true' && !hist.classList.contains('editing-mode')) {
-            const newHTML = formatLogsToHtml(p.logs || '', p.docId, false, true);
-            if (hist.innerHTML !== newHTML) hist.innerHTML = newHTML;
+        if (hist && hist.dataset.loaded === 'true') {
+            loadFullPlanHistoryOnDemand(p.docId, null, true);
         }
 
         const recent = c.querySelector(`#recent-logs-${p.docId}`);
@@ -3606,6 +4574,8 @@ if (cgaLabel) {
         }
     }
 
+    const renderedPlanHistory = new WeakMap();
+
     async function loadFullPlanHistoryOnDemand(id, containerElId = null, forceReload = false) {
         const targetContainerId = containerElId || `plan-hist-${id}`;
         const container = document.getElementById(targetContainerId);
@@ -3617,7 +4587,20 @@ if (cgaLabel) {
             const p = localPatients[id];
             if (!p) return;
             
-            container.innerHTML = formatLogsToHtml(p.logs || '', id, false, true, historySortOrder);
+            const modal = targetContainerId === 'history-list';
+            const button = document.getElementById(modal ? 'modal-edit-link' : `card-edit-link-${id}`);
+            const previous = renderedPlanHistory.get(container);
+            const samePatient = previous?.id === id;
+            const editing = samePatient && !!container.querySelector('.editing-mode');
+            // A snapshot for another patient must not replace the active editor.
+            if (editing && window.currentUserRole?.startsWith('readonly')) {
+                setHistoryEditing(container, button, false);
+            } else if (editing && container.contains(document.activeElement)) return;
+            if (samePatient && previous.logs === p.logs && previous.order === historySortOrder &&
+                container.dataset.loaded === 'true') return;
+            container.innerHTML = formatLogsToHtml(p.logs || '', id, false, true, historySortOrder, modal);
+            renderedPlanHistory.set(container, { id, logs: p.logs, order: historySortOrder });
+            setHistoryEditing(container, button, editing);
             container.dataset.loaded = 'true';
 
             if (!Array.isArray(p.recentLogs) || p.recentLogs.length === 0) {
@@ -3803,8 +4786,7 @@ if (cgaLabel) {
         
         const planHistEl = document.getElementById(`plan-hist-${id}`);
         if (planHistEl && planHistEl.dataset.loaded === 'true') {
-            planHistEl.dataset.loaded = 'false';
-            loadFullPlanHistoryOnDemand(id);
+            loadFullPlanHistoryOnDemand(id, null, true);
         }
         
         const recentLogsEl = document.getElementById(`recent-logs-${id}`);
@@ -3843,9 +4825,52 @@ if (cgaLabel) {
     }
 
     // --- DETAIL MODAL ---
+    let detailScrollPosition = null;
+
+    function fitMobileDetails() {
+        if (!detailScrollPosition) return;
+        const modal = document.getElementById('detailModal');
+        const view = window.visualViewport;
+        const width = view?.width || window.innerWidth;
+        modal.style.setProperty('--detail-top', (view?.offsetTop || 0) + 'px');
+        modal.style.setProperty('--detail-left', (view?.offsetLeft || 0) + 'px');
+        modal.style.setProperty('--detail-width', width + 'px');
+        modal.style.setProperty('--detail-height', (view?.height || window.innerHeight) + 'px');
+        modal.classList.toggle('detail-narrow', width < 650);
+    }
+
+    function lockMobileDetails() {
+        if (detailScrollPosition || !(document.body.classList.contains('is-mobile') ||
+            window.matchMedia('(pointer: coarse), (max-width: 768px)').matches)) return;
+        const root = document.documentElement;
+        detailScrollPosition = { x: window.scrollX, y: window.scrollY };
+        root.style.setProperty('--detail-page-top', -detailScrollPosition.y + 'px');
+        root.style.setProperty('--detail-page-left', -detailScrollPosition.x + 'px');
+        root.classList.add('detail-locked');
+        fitMobileDetails();
+        window.addEventListener('resize', fitMobileDetails);
+        window.visualViewport?.addEventListener('resize', fitMobileDetails);
+        window.visualViewport?.addEventListener('scroll', fitMobileDetails);
+        document.querySelector('#detailModal .modal-body').scrollTop = 0;
+    }
+
+    function unlockMobileDetails() {
+        if (!detailScrollPosition) return;
+        window.removeEventListener('resize', fitMobileDetails);
+        window.visualViewport?.removeEventListener('resize', fitMobileDetails);
+        window.visualViewport?.removeEventListener('scroll', fitMobileDetails);
+        const root = document.documentElement;
+        root.classList.remove('detail-locked');
+        root.style.removeProperty('--detail-page-top');
+        root.style.removeProperty('--detail-page-left');
+        window.scrollTo(detailScrollPosition.x, detailScrollPosition.y);
+        detailScrollPosition = null;
+    }
+
     function openModal(id) {
     currentPatientId=id; const p=localPatients[id]; if(!p)return;
-    document.getElementById('detailModal').classList.add('active'); 
+    document.getElementById('detailModal').classList.add('active');
+    lockMobileDetails();
     document.getElementById('modalTitle').innerText=`${p.name} - Details`;
 
     const isReadonly = !!(window.currentUserRole && window.currentUserRole.startsWith('readonly'));
@@ -3890,7 +4915,7 @@ if (cgaLabel) {
 // NEW: Automatically fix ugly dates on the fly before showing in the modal!
         hopiText = hopiText.replace(/(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}:\d{2})/g, "$3-$2-$1, $4 Hrs");
         
-        const admPlan = getFirstLoggedPlan(p.logs);
+        const admPlan = admissionPlanForDisplay(p);
         if(admPlan) {
             hopiText = hopiText ? `${hopiText}\n\nAdmission Plan:\n${admPlan}` : `Admission Plan:\n${admPlan}`;
         }
@@ -3925,7 +4950,7 @@ function refreshModalIfOpen() {
 // NEW: Automatically fix ugly dates on the fly before showing in the modal!
         hopiText = hopiText.replace(/(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}:\d{2})/g, "$3-$2-$1, $4 Hrs");
         
-        const admPlan = getFirstLoggedPlan(p.logs);
+        const admPlan = admissionPlanForDisplay(p);
         if(admPlan) {
             hopiText = hopiText ? `${hopiText}\n\nAdmission Plan:\n${admPlan}` : `Admission Plan:\n${admPlan}`;
         }
@@ -3935,7 +4960,50 @@ function refreshModalIfOpen() {
     if(document.getElementById('tab-imaging').classList.contains('active')) renderImages();
     if(document.getElementById('tab-history').classList.contains('active')) renderHistory();
 }
-    function closeModal() { document.getElementById('detailModal').classList.remove('active'); currentPatientId=null; }
+    const detailFontKey = 'handoverDetailFontStep';
+    const fontToggle = document.getElementById('detail-font-toggle');
+    const fontPanel = document.getElementById('detail-font-panel');
+    const fontSlider = document.getElementById('detail-font-slider');
+
+    function setDetailFontPanel(open) {
+        fontPanel.hidden = !open;
+        fontToggle.setAttribute('aria-expanded', String(open));
+        if (open) fontSlider.focus({ preventScroll: true });
+    }
+
+    // Keep the original -2px to +8px range with the default at the midpoint.
+    function applyDetailFont() {
+        const position = fontSlider.valueAsNumber;
+        const step = position < 0 ? position / 4 : position;
+        document.getElementById('detailModal').style.setProperty('--detail-step', step + 'px');
+        fontSlider.setAttribute('aria-valuetext', step === 0 ? 'Default' :
+            Math.abs(step) + ' px ' + (step < 0 ? 'smaller' : 'larger'));
+        return step;
+    }
+
+    const savedDetailStep = Number(localStorage.getItem(detailFontKey));
+    if (Number.isFinite(savedDetailStep)) fontSlider.value = savedDetailStep < 0 ? savedDetailStep * 4 : savedDetailStep;
+    applyDetailFont();
+    fontSlider.addEventListener('input', () => localStorage.setItem(detailFontKey, String(applyDetailFont())));
+    fontToggle.addEventListener('click', () => setDetailFontPanel(fontPanel.hidden));
+    document.addEventListener('pointerdown', event => {
+        if (!fontPanel.hidden && !fontToggle.parentElement.contains(event.target)) setDetailFontPanel(false);
+    });
+    fontToggle.parentElement.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !fontPanel.hidden) {
+            event.stopPropagation();
+            setDetailFontPanel(false);
+            fontToggle.focus();
+        }
+    });
+
+    function closeModal() {
+        setHistoryEditing(document.getElementById('history-list'), document.getElementById('modal-edit-link'), false);
+        setDetailFontPanel(false);
+        document.getElementById('detailModal').classList.remove('active');
+        unlockMobileDetails();
+        currentPatientId = null;
+    }
     async function switchTab(id) {
        document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active')); document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
        const btn=Array.from(document.querySelectorAll('.tab-btn')).find(b=>b.getAttribute('onclick').includes(id)); if(btn)btn.classList.add('active');
@@ -5131,7 +6199,106 @@ Problems: ${problems}
 ${val(nbValues['Text67'])}`;
     }
 
+    const admissionRoot = document.getElementById('admission-system');
+    const admissionReminder = document.getElementById('admission-reminder');
+    const touchedNewborn = new Set();
+    const newbornDetailDefaults = new Map();
+    let reviewingAdmission = false;
+
+    function clearAdmissionReview() {
+        reviewingAdmission = false;
+        admissionRoot.querySelectorAll('.admission-missing').forEach(el => el.classList.remove('admission-missing'));
+    }
+
+    function resetAdmissionReview() {
+        clearAdmissionReview();
+        touchedNewborn.clear();
+        newbornDetailDefaults.clear();
+    }
+
+    function missingAdmissionFields() {
+        const newborn = currentMode === 'newborn';
+        const details = document.getElementById(newborn ? 'adm-newborn-details' : 'adm-std-details');
+        const automaticAge = document.getElementById('adm-radio-auto').checked;
+        const missing = Array.from(details.querySelectorAll('input, select')).filter(el => {
+            if (el.type === 'checkbox' || el.type === 'radio') return false;
+            if (el.id === 'f-age' && automaticAge) return false;
+            if ((el.id === 'f-dob' || el.id === 'f-dot') && !automaticAge) return false;
+            const value = el.value.trim();
+            if (!value) return true;
+            if (newborn && newbornDetailDefaults.get(el.id) === value && !touchedNewborn.has(el.id)) return true;
+            if (el.id === 'f-age' || el.id === 'f-weight') return /^(years?|kg)$/i.test(value);
+            if (el.id === 'nb-f-name') return /^BO$/i.test(value);
+            return false;
+        });
+        if (!newborn) return missing;
+
+        // Validate the actual PDF controls, not their hidden form duplicates.
+        const stage = document.getElementById('nb-visual-stage');
+        const fields = Array.from(stage.querySelectorAll('[data-field]'));
+        if (!fields.length) missing.push(stage);
+        const selected = new Set(fields.filter(el => el.dataset.group && nbValues[el.dataset.field] === '____')
+            .map(el => el.dataset.group));
+        for (const el of fields) {
+            const { field, group } = el.dataset;
+            // Skip Text28, Condition and Advice only in the newborn reminder.
+            if (['Text28', 'Text66', 'Text68'].includes(field)) continue;
+            const initial = String(MAP_NB_PDF[field] ?? '').trim();
+            if (group) {
+                if (!selected.has(group)) missing.push(el);
+                continue;
+            }
+            const value = String(nbValues[field] ?? '').trim();
+            if (value === '-') continue;
+            const placeholder = /^(years?|kg|kg\/m2|g\/dl|\/10)$/i.test(value) ||
+                (field === 'Text27' && /^(Thalassemia status:\s*)?Mother:\s*Father:$/i.test(value)) ||
+                (field === 'Text70' && value === initial);
+            if (!value || placeholder || (value === initial && !touchedNewborn.has(field))) missing.push(el);
+        }
+        return missing;
+    }
+
+    function markAdmissionFields() {
+        const missing = missingAdmissionFields();
+        const flagged = new Set(missing);
+        admissionRoot.querySelectorAll('.admission-missing').forEach(el => {
+            if (!flagged.has(el)) el.classList.remove('admission-missing');
+        });
+        missing.forEach(el => el.classList.add('admission-missing'));
+        return missing;
+    }
+
+    function confirmAdmission(proceed) {
+        if (!missingAdmissionFields().length) return proceed();
+        document.getElementById('review-admission').onclick = () => {
+            admissionReminder.close();
+            document.getElementById('admSidebar').classList.remove('show');
+            reviewingAdmission = true;
+            markAdmissionFields()[0]?.scrollIntoView({ block: 'center', inline: 'nearest' });
+        };
+        document.getElementById('proceed-admission').onclick = () => {
+            admissionReminder.close();
+            proceed();
+        };
+        admissionReminder.showModal();
+    }
+
+    function trackAdmissionField(event) {
+        const field = event.target.closest('#nb-visual-stage [data-field]');
+        if (field) touchedNewborn.add(field.dataset.field);
+        if (newbornDetailDefaults.has(event.target.id)) touchedNewborn.add(event.target.id);
+        if (reviewingAdmission && (field || event.target.matches('input, select, textarea, [contenteditable]'))) {
+            markAdmissionFields();
+        }
+    }
+    for (const event of ['focusin', 'input', 'change', 'click']) {
+        admissionRoot.addEventListener(event, trackAdmissionField);
+    }
+
+    let admissionEditId = null, originalAdmissionAdvice = null;
     function launchAdmissionSystem(clearData = true) {
+        admissionEditId = null;
+        resetAdmissionReview();
         document.getElementById('admission-system').style.display='flex';
         if(clearData) {
             document.querySelectorAll('#admission-system input, #admission-system textarea').forEach(e => { if(e.type === 'checkbox') e.checked = false; else e.value = e.defaultValue || ''; });
@@ -5145,6 +6312,9 @@ ${val(nbValues['Text67'])}`;
             document.getElementById('f-shift').value = getCurrentShift(); document.getElementById('nb-f-shift').value = getCurrentShift();
             pdfValues = {}; nbValues = JSON.parse(JSON.stringify(MAP_NB_PDF)); currentPatientId = null; currentDraftId = null;
             const autoName = document.getElementById('nb-auto-name'); if(autoName) autoName.checked = true;
+            for (const id of ['nb-f-doa', 'nb-f-shift', 'nb-f-ward']) {
+                newbornDetailDefaults.set(id, document.getElementById(id).value.trim());
+            }
             
             // Check for autosave
             const banner = document.getElementById('adm-autosave-banner');
@@ -5164,12 +6334,14 @@ ${val(nbValues['Text67'])}`;
         const btnPrint = document.getElementById('btn-print-add'); if(btnPrint) btnPrint.style.display = 'inline-block';
         const btnDraft = document.getElementById('btn-save-draft'); if(btnDraft) btnDraft.style.display = 'inline-block';
     }
-    function closeAdmissionSystem() { 
+    function closeAdmissionSystem() {
+        admissionEditId = null;
         document.getElementById('admission-system').style.display='none'; 
         currentDraftId = null;
     }
     
     function setMode(mode) {
+        if ((mode === "newborn") !== (currentMode === "newborn")) clearAdmissionReview();
         if (!isLoadingDraft) {
             const isChangingCategory = (currentMode === 'newborn' && mode !== 'newborn') || (currentMode !== 'newborn' && mode === 'newborn');
             if (isChangingCategory) {
@@ -5576,6 +6748,7 @@ async function renderPdfVisual() {
         }
         stage.appendChild(wrapper);
        }
+       if (reviewingAdmission && currentMode === 'newborn') markAdmissionFields();
     }
 
     function generateNbDiagnosis() {
@@ -5696,14 +6869,18 @@ async function renderPdfVisual() {
     function openAdmissionForPatient() {
         if(!currentPatientId || !localPatients[currentPatientId]) return; const p = localPatients[currentPatientId];
         launchAdmissionSystem(false);
-        setTimeout(() => { 
-            const btnSave = document.getElementById('btn-save-edits'); 
-            const btnPrint = document.getElementById('btn-print-add'); 
-            const btnDraft = document.getElementById('btn-save-draft');
-            if(btnSave) { btnSave.style.display = 'inline-block'; btnSave.innerText = "Save Edits"; btnSave.style.background = "#ffc107"; btnSave.disabled = false; } 
-            if(btnPrint) btnPrint.style.display = 'none'; 
-            if(btnDraft) btnDraft.style.display = 'none';
-        }, 50);
+        admissionEditId = currentPatientId;
+        originalAdmissionAdvice = admissionAdviceSnapshot(p);
+        currentDraftId = null;
+        const btnSave = document.getElementById('btn-save-edits');
+        btnSave.style.display = 'inline-block';
+        btnSave.innerText = 'Save Edits';
+        btnSave.style.background = '#ffc107';
+        btnSave.disabled = false;
+        document.getElementById('btn-print-add').style.display = 'none';
+        document.getElementById('btn-save-draft').style.display = 'none';
+        // Never carry another admission's plan into an empty form.
+        document.getElementById('f-plan').value = '';
 
         if(p.newbornData) {
             setMode('newborn');
@@ -5831,15 +7008,16 @@ function getAggregatedAdmissionData() {
         return { hopi: aggregatedHopi, diagnosis: pdfValues['dx'] || "", plan: pdfValues['management'] || "" };
     }
 async function saveEdits() {
+    const patientId = admissionEditId;
+    if (!patientId || patientId !== currentPatientId || !localPatients[patientId] ||
+        window.currentUserRole?.startsWith('readonly')) return;
     const btnSave = document.getElementById('btn-save-edits');
     if(btnSave) {
         btnSave.innerText = "Saving...";
         btnSave.style.background = "#0056b3"; 
         btnSave.disabled = true;
     }
-    if(!currentPatientId) return;
-
-    const p = localPatients[currentPatientId];
+    const original = originalAdmissionAdvice;
     const updates = {};
 
     // Helper to safely get values (PDF priority)
@@ -5890,7 +7068,7 @@ async function saveEdits() {
 
         updates.newbornData = { ...nbValues };
         updates.hopi = getNewbornHopiText(); 
-        updates.plan = getVal('Text68', 'nb-advice') || "Routine Newborn Care";
+
 
     } else {
         // --- STANDARD SAVE LOGIC ---
@@ -5920,29 +7098,17 @@ async function saveEdits() {
         updates.admissionData = { ...pdfValues };
         
         Object.keys(MAP_PDF_DB).forEach(pk => { 
-            if(pdfValues[pk]) { updates[MAP_PDF_DB[pk]] = pdfValues[pk]; }
+            if (pk !== 'management' && pdfValues[pk]) updates[MAP_PDF_DB[pk]] = pdfValues[pk];
         });
         
         const aggregated = getAggregatedAdmissionData();
         updates.hopi = aggregated.hopi;
         updates.diagnosis = aggregated.diagnosis;
-        updates.plan = aggregated.plan;
-    }
-    
-    // Log overwriting logic
-    if (updates.plan && p.logs) {
-        const newPlanText = updates.plan.trim();
-        const logPattern = /(•.*?\n\s*Admission Plan:\s*\n)([\s\S]*?)(?=\n\s*•|$)/i;
-        if (logPattern.test(p.logs)) {
-            updates.logs = p.logs.replace(logPattern, `$1${newPlanText}`);
-        } else {
-            const header = `• ${formatTimestamp(p.timestamp || Date.now())}\n Admission Plan:\n`;
-            updates.logs = p.logs + `\n${header}${newPlanText}\n\n`;
-        }
     }
 
     try {
-        await db.collection('patients').doc(currentPatientId).update(updates);
+        await saveAdmissionFields(patientId, updates, original);
+        if (admissionEditId !== patientId) return;
         alert("Saved successfully!");
         clearAdmissionAutosave();
         closeAdmissionSystem();
@@ -6065,7 +7231,7 @@ async function saveAndAddNewborn(printWin) {
         try {
             p.isDraft = false;
             if (currentDraftId) {
-                await db.collection('patients').doc(currentDraftId).set(p);
+                await replaceAdmissionDraft(currentDraftId, p);
                 currentDraftId = null;
             } else {
                 await db.collection('patients').add(p);
@@ -6261,6 +7427,20 @@ async function saveAndAddNewborn(printWin) {
         }
     }
 
+    // A draft left open on another device may already be an active admission.
+    async function replaceAdmissionDraft(id, record) {
+        const ref = db.collection('patients').doc(id);
+        await db.runTransaction(async transaction => {
+            const snapshot = await transaction.get(ref);
+            const existing = snapshot.exists && snapshot.data();
+            if (!existing || existing.isDraft !== true || existing.ward !== 'Draft' ||
+                existing.logs?.trim() || existing.recentLogs?.length || existing.lastLoggedPlan) {
+                throw new Error('This draft is no longer available or already has plan history. No changes were saved. Reopen the record from the patient list.');
+            }
+            transaction.set(ref, record);
+        });
+    }
+
     async function saveAsDraft() {
         const p = {
             timestamp: Date.now(),
@@ -6319,7 +7499,7 @@ async function saveAndAddNewborn(printWin) {
         
         try {
             if (currentDraftId) {
-                await db.collection('patients').doc(currentDraftId).set(JSON.parse(JSON.stringify(p)));
+                await replaceAdmissionDraft(currentDraftId, JSON.parse(JSON.stringify(p)));
                 alert("Draft updated successfully.");
                 clearAdmissionAutosave();
             } else {
@@ -6343,6 +7523,8 @@ async function saveAndAddNewborn(printWin) {
                 return;
             }
             const d = doc.data();
+            resetAdmissionReview();
+            admissionEditId = null;
             currentDraftId = draftId;
             
             // Revert edit button and show print
@@ -6574,7 +7756,7 @@ async function saveAndAddNewborn(printWin) {
         try {
             p.isDraft = false;
             if (currentDraftId) {
-                await db.collection('patients').doc(currentDraftId).set(JSON.parse(JSON.stringify(p)));
+                await replaceAdmissionDraft(currentDraftId, JSON.parse(JSON.stringify(p)));
                 currentDraftId = null;
             } else {
                 await db.collection('patients').add(JSON.parse(JSON.stringify(p)));
@@ -6857,7 +8039,7 @@ function splitRoundNoteText(text) {
 
     function getFirebaseLoginEmail(username) {
         const clean = String(username || '').trim().toLowerCase();
-        if (firebaseLoginMap[clean]) return firebaseLoginMap[clean];
+        if (Object.prototype.hasOwnProperty.call(firebaseLoginMap, clean)) return firebaseLoginMap[clean];
         if (clean.includes('@')) return clean;
         return null;
     }
@@ -6903,66 +8085,70 @@ function splitRoundNoteText(text) {
         alert("Please contact the Admin to reset your password.");
     }
 
+    function loginFailureMessage(stage, error) {
+        const code = error?.code;
+        if (code === 'auth/too-many-requests') return 'Too many attempts. Wait a while before trying again.';
+        if (code === 'auth/user-disabled') return 'This account is disabled. Contact the admin.';
+        if (stage === 'auth' && ['auth/invalid-credential', 'auth/invalid-login-credentials',
+            'auth/user-not-found', 'auth/wrong-password', 'auth/invalid-email'].includes(code)) {
+            return 'Invalid username or password.';
+        }
+        if (error?.name === 'QuotaExceededError' || error?.name === 'SecurityError' ||
+            code === 'auth/web-storage-unsupported') {
+            return 'Browser storage is unavailable. Check site storage settings and retry.';
+        }
+        if (stage === 'profile') return 'Signed in, but the profile could not load. Please retry.';
+        if (stage === 'session') return 'Could not open the handover. Reload the page and retry.';
+        if (stage === 'verification') return 'Could not verify your login on this device. Open the HTTPS site and retry.';
+        return 'Could not reach the account service. Check your connection and retry.';
+    }
+
     async function submitLogin(e) {
         if (e) e.preventDefault();
-        await ensureFirebaseAuth();
         const userEl = document.getElementById('login-username');
         const passEl = document.getElementById('login-password');
         const errEl = document.getElementById('login-error-msg');
         const submitBtn = document.getElementById('login-submit-btn');
-        
+        if (submitBtn.disabled) return;
+
+        // Snapshot the submitted fields before any script loads or network requests.
         const username = userEl.value.trim().toLowerCase();
-        const personal = document.getElementById('personal-device').checked;
         const password = passEl.value;
-        
-        if (!username || !password) {
-            errEl.innerText = "Please enter username and password.";
-            errEl.style.display = "block";
-            return;
+        const personal = document.getElementById('personal-device').checked;
+        function showError(message) {
+            errEl.innerText = message;
+            errEl.style.display = 'block';
         }
-        
-        errEl.style.display = "none";
-        submitBtn.innerText = "Signing in...";
+        if (!username || !password) return showError('Please enter username and password.');
+        errEl.style.display = 'none';
+        submitBtn.innerText = 'Signing in...';
         submitBtn.disabled = true;
-        
-        // 1. Determine if this login maps to a Firebase Auth email
-        let loginEmail = null;
-        let mappedUsername = username;
-        let userDoc = null;
-        
-        if (getFirebaseLoginEmail(username) && !username.includes('@')) {
-            loginEmail = getFirebaseLoginEmail(username);
-            mappedUsername = username;
-        } else if (username.includes('@')) {
-            loginEmail = username;
-        } else {
-            // Check Firestore users lookup for linked email
-            try {
+        let stage = 'lookup';
+        try {
+            let loginEmail = getFirebaseLoginEmail(username);
+            let mappedUsername = username;
+            let userDoc;
+            if (!loginEmail) {
                 const snap = await db.collection('users').where('username', '==', username).get({ source: 'server' });
-                if (!snap.empty) {
-                    userDoc = snap.docs[0];
-                    const u = userDoc.data();
-                    if (u.email && u.email.trim().includes('@')) {
-                        loginEmail = u.email.trim();
-                        mappedUsername = u.username;
-                    }
+                if (snap.metadata?.fromCache || snap.metadata?.hasPendingWrites) {
+                    return showError('Account changes are still syncing. Reconnect and retry.');
                 }
-            } catch(err) {
-                console.warn("Profile lookup failed:", err);
-                errEl.innerText = "Could not reach the account service. Check your connection and retry.";
-                errEl.style.display = "block";
-                submitBtn.innerText = "Sign In";
-                submitBtn.disabled = false;
-                return;
+                if (snap.empty) return showError('No matching login. Check the current username, including spelling and spaces.');
+                if (snap.docs.length !== 1) return showError('Multiple accounts use this username. Contact the admin.');
+                userDoc = snap.docs[0];
+                const account = userDoc.data();
+                if (account.email?.trim().includes('@')) {
+                    loginEmail = account.email.trim();
+                    mappedUsername = account.username;
+                }
             }
-        }
-        
-        if (loginEmail) {
-            // Firebase Auth login route
-            try {
-                const userCredential = await firebase.auth().signInWithEmailAndPassword(loginEmail, password);
-                const user = userCredential.user;
-                
+
+            let id, account, authType;
+            if (loginEmail) {
+                stage = 'auth';
+                await ensureFirebaseAuth();
+                const { user } = await firebase.auth().signInWithEmailAndPassword(loginEmail, password);
+                stage = 'profile';
                 let role = loginEmail === 'nuhad.opd@gmail.com' ? 'admin' : 'write';
                 const userRef = db.collection('users').doc(user.uid);
                 const profile = await db.runTransaction(async transaction => {
@@ -6978,68 +8164,35 @@ function splitRoundNoteText(text) {
                 } else {
                     role = profile.role || role;
                 }
-                if (profile.theme && !isLocalOnlyThemeAccount(mappedUsername)) {
-                    localStorage.setItem('theme_' + mappedUsername.toLowerCase(), profile.theme);
-                }
-                saveLogin(user.uid, mappedUsername, role, 'firebase', personal);
-                
-                userEl.value = "";
-                passEl.value = "";
-                submitBtn.innerText = "Sign In";
-                submitBtn.disabled = false;
-                
-                startAuthenticatedApp(mappedUsername, role);
-                watchCurrentUserProfile(user.uid);
-            } catch (fbErr) {
-                console.error(fbErr);
-                errEl.innerText = "Invalid username or password.";
-                errEl.style.display = "block";
-                submitBtn.innerText = "Sign In";
-                submitBtn.disabled = false;
-            }
-        } else {
-            // Reuse the server-confirmed account from the email lookup.
-            try {
-                if (!userDoc) {
-                    errEl.innerText = "Invalid username or password.";
-                    errEl.style.display = "block";
-                    submitBtn.innerText = "Sign In";
-                    submitBtn.disabled = false;
-                    return;
-                }
-                
-                const u = userDoc.data();
-                
+                id = user.uid;
+                account = { username: mappedUsername, role, theme: profile.theme };
+                authType = 'firebase';
+            } else {
+                stage = 'verification';
+                account = userDoc.data();
+                if (!account.passwordHash) return showError('Account setup is incomplete. Contact the admin.');
                 const enteredHash = await getPasswordHash(username, password);
-                if (enteredHash !== u.passwordHash) {
-                    errEl.innerText = "Invalid username or password.";
-                    errEl.style.display = "block";
-                    submitBtn.innerText = "Sign In";
-                    submitBtn.disabled = false;
-                    return;
+                if (enteredHash !== account.passwordHash) {
+                    return showError('The password did not match. Check capitalization, keyboard language and extra spaces.');
                 }
-                
-                saveLogin(userDoc.id, u.username, u.role, 'custom', personal);
-                
-                if (u.theme && !isLocalOnlyThemeAccount(u.username)) {
-                    localStorage.setItem('theme_' + u.username.toLowerCase(), u.theme);
-                    document.documentElement.setAttribute('data-theme', u.theme);
-                }
-                
-                userEl.value = "";
-                passEl.value = "";
-                submitBtn.innerText = "Sign In";
-                submitBtn.disabled = false;
-                
-                startAuthenticatedApp(u.username, u.role);
-                watchCurrentUserProfile(userDoc.id);
-            } catch (e) {
-                console.error(e);
-                errEl.innerText = "Error logging in: " + e.message;
-                errEl.style.display = "block";
-                submitBtn.innerText = "Sign In";
-                submitBtn.disabled = false;
+                id = userDoc.id;
+                authType = 'custom';
             }
+
+            stage = 'session';
+            if (account.theme && !isLocalOnlyThemeAccount(account.username)) {
+                localStorage.setItem('theme_' + account.username.toLowerCase(), account.theme);
+            }
+            saveLogin(id, account.username, account.role, authType, personal);
+            userEl.value = '';
+            passEl.value = '';
+            startAuthenticatedApp(account.username, account.role);
+            watchCurrentUserProfile(id);
+        } catch (error) {
+            showError(loginFailureMessage(stage, error));
+        } finally {
+            submitBtn.innerText = 'Sign In';
+            submitBtn.disabled = false;
         }
     }
 
@@ -7098,6 +8251,7 @@ function splitRoundNoteText(text) {
         if (dcBtn) dcBtn.style.display = isReadonly ? 'none' : 'inline-block';
         
         window.currentUserRole = role;
+        refreshCourseAccess();
     }
 
     function toggleProfileDropdown() {
@@ -7108,6 +8262,7 @@ function splitRoundNoteText(text) {
     async function logoutUser() {
         if (signingOut) return;
         signingOut = true;
+        clearGeminiKey();
         clearTimeout(expiryTimer);
         if (currentUserProfileUnsub) currentUserProfileUnsub();
         if (localStorage.getItem(sessionKey) !== activeSession) return reloadLocked();
@@ -7384,16 +8539,16 @@ function splitRoundNoteText(text) {
     <form class="login-card" method="POST" action="javascript:void(0);" onsubmit="submitLogin(event)" autocomplete="on">
         <h2 class="login-title">Pediatric Handover</h2>
         <div class="login-subtitle">Patient Management</div>
-        <div id="login-error-msg" class="login-error">Invalid username or password.</div>
+        <div id="login-error-msg" class="login-error" role="alert"></div>
         
         <div class="login-group">
             <label for="login-username">Username</label>
-            <input type="text" id="login-username" name="username" class="login-input" placeholder="enter username" autocomplete="username" required>
+            <input type="text" id="login-username" name="username" class="login-input" placeholder="enter username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
         </div>
         
         <div class="login-group">
             <label for="login-password">Password</label>
-            <input type="password" id="login-password" name="password" class="login-input" placeholder="••••••••" autocomplete="current-password" required>
+            <input type="password" id="login-password" name="password" class="login-input" placeholder="••••••••" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required>
         </div>
         
         <div style="text-align: right; margin-top: -10px;">
@@ -7415,7 +8570,7 @@ function splitRoundNoteText(text) {
         
         <div style="display:flex; flex-direction:column; gap:4px;">
             <label style="font-size:11px; font-weight:600; color:var(--box-gray-text);">USERNAME</label>
-            <input type="text" id="profile-new-username" style="background:var(--box-gray-bg); border:1px solid var(--box-gray-border); padding:8px 10px; border-radius:6px; color:var(--text); outline:none;">
+            <input type="text" id="profile-new-username" autocapitalize="none" autocorrect="off" spellcheck="false" style="background:var(--box-gray-bg); border:1px solid var(--box-gray-border); padding:8px 10px; border-radius:6px; color:var(--text); outline:none;">
         </div>
         
         <div style="display:flex; flex-direction:column; gap:4px;">
