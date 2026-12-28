@@ -4,6 +4,30 @@
   <meta charset="UTF-8">
   <title>Pediatric Handover System</title>
   <meta name="viewport" content="width=960, user-scalable=yes">
+  <script>
+    (() => {
+      const viewport = document.querySelector('meta[name="viewport"]');
+      const original = viewport.content;
+      const preview = new URLSearchParams(location.search).get('ipad') === '1';
+      const touch = matchMedia('(pointer: coarse)');
+      function updateTabletLayout() {
+        // Chrome device emulation can keep the desktop UA and report one touch point.
+        // Use screen dimensions because the default phone viewport is fixed at 960px.
+        const tablet = preview || /iPad/i.test(navigator.userAgent) ||
+          (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ||
+          (touch.matches && Math.min(screen.width, screen.height) >= 700 &&
+            !/Android|iPhone|iPod/i.test(navigator.userAgent));
+        const root = document.documentElement;
+        if (tablet === root.classList.contains('ipad')) return;
+        root.classList.toggle('ipad', tablet);
+        viewport.content = tablet ? 'width=device-width, initial-scale=1' : original;
+        if (document.body && typeof checkMobile === 'function') checkMobile();
+      }
+      updateTabletLayout();
+      window.addEventListener('resize', updateTabletLayout);
+      touch.addEventListener?.('change', updateTabletLayout);
+    })();
+  </script>
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="icon" type="image/png" sizes="180x180" href="icon-180.png">
   <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
@@ -102,6 +126,7 @@
         body:not(.is-mobile) {
             zoom: 0.81; /* 90% of the previous desktop scale (0.9) */
         }
+        html:not(.ipad) body:not(.is-mobile) .patient-card { width: 315px; }
         /* Keep patient details at the previous 90% desktop scale. */
         body:not(.is-mobile) #detailModal {
             zoom: calc(0.9 / 0.81);
@@ -1019,6 +1044,55 @@
         transition: all 0.2s;
     }
     .btn-del-col:hover { background: #dc3545; color: white; border-color: #dc3545; }
+    /* iPadOS also reports a desktop browser when requesting desktop sites. */
+    @media screen {
+        html.ipad body { padding: 16px; zoom: 1; }
+        /* Inherit the shared card, badge and button dimensions. */
+        .ipad .patient-card { max-width: 100%; overflow-wrap: anywhere; }
+        .ipad #detailModal > .modal-content { max-width: 1120px; }
+        .ipad #detailModal .modal-header h2 { width: auto; margin: 0; font-size: 19px; }
+        .ipad #tab-details > .sleek-grid:first-child { grid-template-columns: 1.25fr 1fr; }
+        .ipad #dc-header { padding: 8px 12px; position: relative; }
+        .ipad .dc-header-content {
+            display: grid; grid-template-columns: 1fr auto;
+            gap: 8px; width: 100%; padding-right: 54px;
+        }
+        .ipad #dc-header h2 { text-align: left; }
+        .ipad .dc-close-btn { position: absolute; right: 6px; top: 4px; }
+        .ipad .dc-selects { grid-column: 1 / -1; grid-row: 2; flex-direction: row; flex-wrap: nowrap; }
+        .ipad .dc-selector { width: 100%; min-width: 0; min-height: 44px; font-size: 16px; }
+        .ipad #dc-template-type { width: 42%; }
+        .ipad .dc-buttons .btn-sleek { min-height: 44px; flex: auto; max-width: none; }
+        .ipad :is(.dc-form-pane, .dc-history-pane, .dc-paper) { padding: 12px; overflow-wrap: anywhere; }
+        .ipad .dc-history-text { font-size: 16px; line-height: 1.5; }
+    }
+    /* Keep the wider iPad dashboard compact without scaling fixed dialogs. */
+    @media screen and (orientation: landscape) and (min-width: 1000px) {
+        .ipad #handover-shell { zoom: 0.81; }
+    }
+    @media screen and (max-width: 999px) {
+        .ipad .dc-split-view { flex-direction: column; }
+        .ipad .dc-form-pane { flex: 3; border: 0; }
+        .ipad .dc-history-pane { flex: 1; border-top: 1px solid var(--border); }
+        .ipad .dc-history-pane h3 { margin-top: 0; }
+    }
+    /* Shrink the two summary panels only when their normal widths cannot fit. */
+    @media screen and (max-width: 921px) {
+        .ipad .top-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .ipad .panel-card { width: 100%; max-width: var(--panel-width); justify-self: center; height: auto; }
+        .ipad #handoverHeader :is(th, td) { padding: 4px; font-size: 14px; }
+        .ipad #handoverHeader input { width: 52px; }
+    }
+    @media screen and (max-width: 739px) {
+        .ipad .top-panel, .ipad #tab-details > .sleek-grid:first-child { grid-template-columns: 1fr; }
+        .ipad #detailModal .modal-header > div { flex-wrap: wrap; }
+        .ipad .dc-header-content { display: flex; flex-direction: column; padding: 0; }
+        .ipad #dc-header h2 { padding: 12px 48px 12px 0; }
+        .ipad .dc-selects { flex-direction: column; }
+        .ipad #dc-template-type { width: 100%; }
+        .ipad .dc-paper { min-width: 640px; }
+        .ipad #handoverHeader { overflow-x: auto; }
+    }
   </style>
 
   <script>
@@ -3323,8 +3397,7 @@ async function deleteLogItem(btn, patientId) {
         if(!nidOnly && p.id && p.id.includes(',')) { const parts = p.id.split(','); mrnOnly = parts[0].trim(); nidOnly = parts.length > 1 ? parts[1].trim() : ''; }
         const nameWithNid = nidOnly ? `${p.name || ''} (${nidOnly})` : p.name;
 
-        let ageDisplay = p.age;
-        if ((type === 'neonate' || type === 'neonate_hx') && p.isAutoAge && p.dob && p.dot) { ageDisplay = calculateNeonatalAge(p.dob, p.dot).display; }
+        const ageDisplay = getDisplayAge(p);
 
         let formattedBirthDate = nb.Text35 || '';
         if (formattedBirthDate) {
@@ -3586,10 +3659,9 @@ async function generateDcDocx() {
     // --- JS MOBILE DETECTION & INITIALIZATION ---
     function checkMobile() {
        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-       if(isMobile) {
-           document.body.classList.add('is-mobile');
-           document.getElementById('admSidebar').classList.remove('show');
-       }
+       const mobileLayout = isMobile || document.documentElement.classList.contains('ipad');
+       document.body.classList.toggle('is-mobile', mobileLayout);
+       if (mobileLayout) document.getElementById('admSidebar')?.classList.remove('show');
     }
     // --- AUTO-CLEANUP FUNCTION ---
     async function autoCleanup() {
@@ -3872,6 +3944,40 @@ async function generateDcDocx() {
 
     // --- MAIN LOGIC ---
     let currentPatientId=null, currentDraftId=null, isLoadingDraft=false, localPatients={}, chartInstance=null;
+
+    // Birth times have minute precision. Change only the age labels, without
+    // rerendering cards, disturbing an editor or writing a clock tick to Firestore.
+    function refreshLiveAges() {
+        for (const [id, p] of Object.entries(localPatients)) {
+            if (!p.isAutoAge || !p.dob || !p.dot || p.ward === 'Discharge') continue;
+            const age = getDisplayAge(p);
+            if (age === '?') continue;
+            const card = document.getElementById('age-disp-' + id);
+            const detail = id === currentPatientId ? document.getElementById('det-age') : null;
+            for (const el of [card, detail]) {
+                if (el && el !== document.activeElement && el.textContent !== age) el.textContent = age;
+            }
+            if (id !== currentDcPatientId || dcSync?.id !== id || !dcSync.links.age) continue;
+            const dc = document.getElementById('dc-age');
+            if (dc && dc !== document.activeElement && dc.value === dcSync.values.age && dc.value !== age) {
+                dc.value = dcSync.values.age = dcSync.defaults.age = age;
+                autoResize(dc);
+            }
+        }
+    }
+
+    let ageTimer;
+    function syncAgeClock() {
+        clearTimeout(ageTimer);
+        if (document.hidden) return;
+        refreshLiveAges();
+        ageTimer = setTimeout(syncAgeClock, 60000 - Date.now() % 60000);
+    }
+    document.addEventListener('visibilitychange', syncAgeClock);
+    window.addEventListener('pageshow', syncAgeClock);
+    window.addEventListener('focus', syncAgeClock);
+    syncAgeClock();
+
     // --- HANDOVER SUMMARY ---
 // --- HANDOVER SUMMARY & NOTES ---
     let notesDebounce;
@@ -4836,7 +4942,7 @@ if (cgaLabel) {
         modal.style.setProperty('--detail-left', (view?.offsetLeft || 0) + 'px');
         modal.style.setProperty('--detail-width', width + 'px');
         modal.style.setProperty('--detail-height', (view?.height || window.innerHeight) + 'px');
-        modal.classList.toggle('detail-narrow', width < 650);
+        modal.classList.toggle('detail-narrow', width < (document.documentElement.classList.contains('ipad') ? 850 : 650));
     }
 
     function lockMobileDetails() {
@@ -5068,7 +5174,7 @@ function printReport(t, wl) {
             txt += `--- ${w} (${l.length}) ---\n`;
             l.sort(comparePatientsByBed);
             l.forEach(p => {
-                txt += `BED ${p.bed}: ${p.name} (${p.age}/${p.sex})\n   Dx: ${p.diagnosis}\n   Plan: ${p.plan}\n\n`;
+                txt += `BED ${p.bed}: ${p.name} (${getDisplayAge(p)}/${p.sex})\n   Dx: ${p.diagnosis}\n   Plan: ${p.plan}\n\n`;
             });
         }
     });
@@ -5113,7 +5219,7 @@ function printNew() {
 
             grouped[ward].forEach(p => {
                 // Header
-                txt += `BED ${p.bed}: ${p.name} (${p.age || '?'}/${p.sex || '?'})\n`;
+                txt += `BED ${p.bed}: ${p.name} (${getDisplayAge(p) || '?'}/${p.sex || '?'})\n`;
                 txt += `Weight: ${p.weight || '-'}\n`;
                 txt += `----------------------------------------\n`;
 
@@ -7772,6 +7878,20 @@ async function saveAndAddNewborn(printWin) {
        pdfValues={};
        document.querySelectorAll('#view-form input, #view-form textarea').forEach(e=>e.value='');
        document.getElementById('f-complaints').value='';
+    }
+
+    // Refit saved discharge text after rotation or Split View resizing.
+    if (window.ResizeObserver) {
+        let previousWidth = 0;
+        new ResizeObserver(([entry]) => {
+            const width = entry.contentRect.width;
+            if (document.documentElement.classList.contains('ipad') && width && width !== previousWidth) {
+                document.querySelectorAll('#dc-form-container textarea').forEach(el => {
+                    if (el.offsetWidth) autoResize(el);
+                });
+            }
+            previousWidth = width;
+        }).observe(document.getElementById('dc-form-container'));
     }
 
     // Re-render the visual mode when window size changes
