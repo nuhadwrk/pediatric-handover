@@ -1280,22 +1280,6 @@
         if (banner) banner.style.display = 'none';
     }
     
-    // Throttles default accounts population checks to run once a week
-    function runDefaultUsersMaintenance({ force = false } = {}) {
-      const key = 'defaultUsersMaintenanceAt_v3';
-      const lastRun = Number(localStorage.getItem(key) || 0);
-      const oneWeek = 7 * 24 * 60 * 60 * 1000;
-
-      if (!force && Date.now() - lastRun < oneWeek) {
-        return Promise.resolve();
-      }
-
-      localStorage.setItem(key, String(Date.now()));
-      return initDefaultUsers().catch(e => {
-        localStorage.removeItem(key);
-        console.warn("Default users maintenance failed:", e);
-      });
-    }
   </script>
 </head>
 <body data-restoring>
@@ -3886,7 +3870,6 @@ async function generateDcDocx() {
         }
         if (!activeSession && !docId && !authType) {
             document.body.removeAttribute('data-restoring');
-            runDefaultUsersMaintenance();
             return;
         }
         if (!activeSession || !docId || !username || !role ||
@@ -3903,7 +3886,6 @@ async function generateDcDocx() {
         } else {
             watchCurrentUserProfile(docId);
         }
-        runDefaultUsersMaintenance();
     }
 
     async function verifyRestoredUser(docId) {
@@ -6446,6 +6428,37 @@ ${val(nbValues['Text67'])}`;
         currentDraftId = null;
     }
     
+    // Form Mode only. Keep manual resizing and the original PDF line limits.
+    const admissionFormView = document.getElementById('view-form');
+    function growAdmissionText(field) {
+        if (!field.clientHeight || field.scrollHeight <= field.clientHeight) return;
+        const borders = field.offsetHeight - field.clientHeight;
+        field.style.height = (field.scrollHeight + borders + 1) + 'px';
+        field.scrollTop = 0;
+    }
+    admissionFormView.addEventListener('input', event => {
+        if (event.target.tagName === 'TEXTAREA') growAdmissionText(event.target);
+    });
+
+    let admissionSizeFrame;
+    function fitAdmissionText() {
+        cancelAnimationFrame(admissionSizeFrame);
+        admissionSizeFrame = requestAnimationFrame(() => {
+            if (!admissionFormView.clientWidth) return;
+            const fields = admissionFormView.querySelectorAll('textarea');
+            fields.forEach(field => field.style.removeProperty('height'));
+            fields.forEach(growAdmissionText);
+        });
+    }
+    if (window.ResizeObserver) {
+        let formWidth = 0;
+        new ResizeObserver(([entry]) => {
+            if (formWidth === entry.contentRect.width) return;
+            formWidth = entry.contentRect.width;
+            if (formWidth) admissionFormView.querySelectorAll('textarea').forEach(growAdmissionText);
+        }).observe(admissionFormView);
+    }
+
     function setMode(mode) {
         if ((mode === "newborn") !== (currentMode === "newborn")) clearAdmissionReview();
         if (!isLoadingDraft) {
@@ -6462,7 +6475,8 @@ ${val(nbValues['Text67'])}`;
        document.getElementById('btn-mode-pdf').className = `mode-card ${mode==='pdf'?'active':''}`;
        document.getElementById('btn-mode-newborn').className = `mode-card ${mode==='newborn'?'active':''}`;
        
-       document.getElementById('view-form').style.display = mode==='form'?'block':'none';
+       admissionFormView.style.display = mode==='form'?'block':'none';
+       if (mode === 'form') fitAdmissionText();
        document.getElementById('view-pdf').style.display = mode==='pdf'?'flex':'none';
        document.getElementById('view-newborn').style.display = 'none'; // Hidden - using visual mode instead
        document.getElementById('view-newborn-visual').style.display = mode==='newborn'?'flex':'none';
@@ -6970,7 +6984,14 @@ async function renderPdfVisual() {
     }
 
     function syncFormToPdf() { Object.keys(MAP_FORM_PDF).forEach(fid => { const el = document.getElementById(fid); if(el) { pdfValues[MAP_FORM_PDF[fid]] = el.value || ''; } }); }
-    function syncPdfToForm() { Object.keys(MAP_FORM_PDF).forEach(fid => { const pdfKey = MAP_FORM_PDF[fid]; if (pdfValues[pdfKey] !== undefined) { const el = document.getElementById(fid); if(el) el.value = pdfValues[pdfKey]; } }); }
+    function syncPdfToForm() {
+        Object.keys(MAP_FORM_PDF).forEach(fid => {
+            const value = pdfValues[MAP_FORM_PDF[fid]];
+            const field = document.getElementById(fid);
+            if (field && value !== undefined) field.value = value;
+        });
+        if (currentMode === 'form') fitAdmissionText();
+    }
 
     function openAdmissionForPatient() {
         if(!currentPatientId || !localPatients[currentPatientId]) return; const p = localPatients[currentPatientId];
@@ -8124,24 +8145,6 @@ function splitRoundNoteText(text) {
         const data = encoder.encode(username.trim().toLowerCase() + password + salt);
         const hashBuffer = await crypto.subtle.digest('SHA-256', data);
         return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
-    }
-
-    async function initDefaultUsers() {
-        const sharedAccounts = [
-            { id: 'hmhpd_doc', username: 'hmhpd', passwordHash: '589a005e92bc1753bf81da678810486e8003cfe547e6c0f079ab5d02eaec375b', role: 'readonly', isIntern: false },
-            { id: 'gmo_doc', username: 'gmo', passwordHash: 'e1efb57e36fd866343e9382c6011a6a6ca88bde8d17a2a925995cd3f202b23f0', role: 'readonly-neonates', isIntern: false },
-            ...INTERN_ACCOUNTS
-        ];
-        // Read all accounts before writing. Concurrent changes trigger a transaction retry.
-        const refs = sharedAccounts.map(account => db.collection('users').doc(account.id));
-        await db.runTransaction(async transaction => {
-            const profiles = await Promise.all(refs.map(ref => transaction.get(ref)));
-            profiles.forEach((profile, index) => {
-                if (profile.exists) return;
-                const { id, ...defaults } = sharedAccounts[index];
-                transaction.set(refs[index], defaults);
-            });
-        });
     }
 
     const firebaseLoginMap = {
